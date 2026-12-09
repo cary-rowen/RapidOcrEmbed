@@ -81,6 +81,9 @@ void CrnnNet::initModel(const unsigned char* modelData, size_t modelSize,
 
     if (keys.empty()) {
         printf("Warning: keys is empty\n");
+    } else if (keys.back() != " ") {
+        // Generated dictionaries include blank but may omit the final space class.
+        keys.emplace_back(" ");
     }
     printf("CrnnNet: total keys size(%lu)\n", keys.size());
 }
@@ -93,7 +96,6 @@ inline static size_t argmax(ForwardIterator first, ForwardIterator last) {
 
 TextLine CrnnNet::scoreToTextLine(const std::vector<float> &outputData, size_t h, size_t w) {
     auto keySize = keys.size();
-    auto dataSize = outputData.size();
     std::string strRes;
     std::vector<float> scores;
     size_t lastIndex = 0;
@@ -103,11 +105,8 @@ TextLine CrnnNet::scoreToTextLine(const std::vector<float> &outputData, size_t h
     for (size_t i = 0; i < h; i++) {
         size_t start = i * w;
         size_t stop = (i + 1) * w;
-        if (stop > dataSize - 1) {
-            stop = (i + 1) * w - 1;
-        }
-        maxIndex = int(argmax(&outputData[start], &outputData[stop]));
-        maxValue = float(*std::max_element(&outputData[start], &outputData[stop]));
+        maxIndex = int(argmax(outputData.data() + start, outputData.data() + stop));
+        maxValue = float(*std::max_element(outputData.data() + start, outputData.data() + stop));
 
         if (maxIndex > 0 && maxIndex < keySize && (!(i > 0 && maxIndex == lastIndex))) {
             scores.emplace_back(maxValue);

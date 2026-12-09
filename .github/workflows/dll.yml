@@ -64,6 +64,15 @@ jobs:
         run: python RapidOcrEmbed/tests/smoke_dll.py dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.dll dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.lib
       - name: Check DLL resource lifetimes
         run: python RapidOcrEmbed/tests/dll_lifetime.py dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.dll
+      - name: Check recognition dictionary and CTC decoding
+        run: |
+          cmake --build RapidOcrEmbed/win-CLIB-CPU-x64-${{ matrix.model }} --config Release --target crnn_decode --parallel 2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $model = Join-Path $env:RUNNER_TEMP 'recognition.mnn'
+          $dictionary = Join-Path $env:RUNNER_TEMP 'recognition.txt'
+          Copy-Item 'RapidOcrEmbed/模型转二进制/models/PP-OCRv6_${{ matrix.model }}_rec_onnx/PP-OCRv6_${{ matrix.model }}_rec_onnx.mnn' $model
+          Copy-Item 'RapidOcrEmbed/模型转二进制/models/ppocr_keys_v6.txt' $dictionary
+          & RapidOcrEmbed/win-CLIB-CPU-x64-${{ matrix.model }}/Release/crnn_decode.exe $model $dictionary
       - name: Check table reload and failed-load rollback
         run: |
           cmake --build RapidOcrEmbed/win-CLIB-CPU-x64-${{ matrix.model }} --config Release --target table_lifetime --parallel 2
