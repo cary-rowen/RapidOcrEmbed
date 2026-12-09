@@ -59,7 +59,7 @@ def build(name, workspace, options, jobs, source_subdir="", targets=()):
         for header in (binary / "_deps" / "safeint-src").glob("*.hpp"):
             shutil.copy2(header, prefix / "include")
         shutil.copy2(source / "cmake" / "deps.txt", prefix / "dependencies.txt")
-    shutil.copy2(source / "LICENSE", prefix / "LICENSE")
+    shutil.copy2(source / ("LICENSE.txt" if name == "mnn" else "LICENSE"), prefix / "LICENSE")
     return [str(arg) for arg in configure]
 
 
