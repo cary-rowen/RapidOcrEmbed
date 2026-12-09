@@ -119,6 +119,13 @@ jobs:
           & RapidOcrEmbed/win-CLIB-CPU-x64-${{ matrix.model }}-source/Release/table_lifetime.exe $model $dictionary
       - name: Check OCR parity and failed-call recovery
         run: python RapidOcrEmbed/tests/ocr_regression.py dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.dll ${{ matrix.model }}
+      - name: Record OCR and table regression outputs
+        run: python RapidOcrEmbed/tests/snapshot_dll.py dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.dll build/source-results-${{ matrix.model }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-results-${{ matrix.model }}
+          path: build/source-results-${{ matrix.model }}.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: RapidOcrEmbed-${{ matrix.model }}-windows-x64
