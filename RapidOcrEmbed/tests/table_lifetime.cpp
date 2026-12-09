@@ -16,17 +16,25 @@ int main(int argc, char** argv) {
         std::vector<unsigned char> bytes{std::istreambuf_iterator<char>(file), {}};
         require(!bytes.empty(), "Missing table model");
         TableNet net;
+        require(!net.isInitialized(), "A new table model must not be ready");
+        const cv::Mat input(128, 256, CV_8UC3, cv::Scalar(255, 255, 255));
+        bool uninitialized = false;
+        try { net.recognize(input, 0, 1024); }
+        catch (const std::logic_error&) { uninitialized = true; }
+        require(uninitialized, "Uninitialized table inference must reject the call");
         bool rejected = false;
         const unsigned char invalid[] = {0, 1, 2, 3};
         try { net.initModel(invalid, sizeof(invalid)); }
         catch (const std::exception&) { rejected = true; }
         require(rejected, "Invalid model was accepted before initialization");
+        require(!net.isInitialized(), "A failed first load must not mark the model ready");
         net.loadDict(argv[2]);
-        const cv::Mat input(128, 256, CV_8UC3, cv::Scalar(255, 255, 255));
         net.initModel(std::string(argv[1]));
+        require(net.isInitialized(), "A loaded table model must be ready");
         const auto expected = net.recognize(input, 0, 1024);
         require(!expected.htmlStructure.empty(), "Table inference returned no structure");
         auto check = [&] {
+            require(net.isInitialized(), "Reload/failure discarded a usable table model");
             const auto actual = net.recognize(input, 0, 1024);
             require(actual.htmlStructure == expected.htmlStructure &&
                     actual.structureScore == expected.structureScore &&

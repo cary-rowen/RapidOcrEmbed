@@ -622,6 +622,12 @@ OcrDetectTable(OCR_HANDLE handle, const char *imgPath, const char *imgName, OCR_
     OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
     if (!pOcrObj)
         return FALSE;
+    if (pOcrObj->tableMode != 1 && !pOcrObj->OcrObj.isTableModelLoaded()) {
+        pOcrObj->tableResult = {};
+        pOcrObj->tableStrRes.clear();
+        pOcrObj->tableCells.clear();
+        return FALSE;
+    }
 
     OCR_PARAM Param;
     if (pParam) {
@@ -704,6 +710,12 @@ OcrDetectTableMem(OCR_HANDLE handle, const unsigned char *imgData, int imgSize, 
     OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
     if (!pOcrObj)
         return FALSE;
+    if (pOcrObj->tableMode != 1 && !pOcrObj->OcrObj.isTableModelLoaded()) {
+        pOcrObj->tableResult = {};
+        pOcrObj->tableStrRes.clear();
+        pOcrObj->tableCells.clear();
+        return FALSE;
+    }
 
     if (!imgData || imgSize <= 0)
         return FALSE;

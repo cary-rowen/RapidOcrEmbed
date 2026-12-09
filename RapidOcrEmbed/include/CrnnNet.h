@@ -25,6 +25,7 @@ public:
     std::vector<TextLine> getTextLines(std::vector<cv::Mat> &partImg, const char *path, const char *imgName);
 
 private:
+    friend struct CrnnNetTest;
     bool isOutputDebugImg = false;
     MNN::Interpreter *net = nullptr;
     MNN::Session *session = nullptr;
@@ -37,7 +38,7 @@ private:
 
     std::vector<std::string> keys;
 
-    TextLine scoreToTextLine(const std::vector<float> &outputData, size_t h, size_t w);
+    TextLine scoreToTextLine(const float* outputData, size_t h, size_t w);
 
     TextLine getTextLine(const cv::Mat &src);
 };

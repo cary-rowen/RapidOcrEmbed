@@ -189,8 +189,12 @@ if (OCR_OUTPUT STREQUAL "CLIB" AND OCR_EMBEDDED_MODELS)
     add_executable(table_lifetime EXCLUDE_FROM_ALL tests/table_lifetime.cpp
             src/TableNet.cpp src/OcrUtils.cpp src/clipper.cpp)
     target_link_libraries(table_lifetime ${MNN_LIB} ${OnnxRuntime_LIBS} ${OpenCV_LIBS})
+    add_executable(crnn_decode EXCLUDE_FROM_ALL tests/crnn_decode.cpp
+            src/CrnnNet.cpp src/OcrUtils.cpp src/clipper.cpp)
+    target_link_libraries(crnn_decode ${MNN_LIB} ${OnnxRuntime_LIBS} ${OpenCV_LIBS})
     if (WIN32)
         set_property(TARGET table_lifetime APPEND_STRING PROPERTY LINK_FLAGS " /FORCE:MULTIPLE")
+        set_property(TARGET crnn_decode APPEND_STRING PROPERTY LINK_FLAGS " /FORCE:MULTIPLE")
     endif ()
 endif ()
 

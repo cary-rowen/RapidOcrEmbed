@@ -101,6 +101,8 @@ OcrInitTableEmbedded(int nThreads);
 _QM_OCR_API void
 OcrSetTableMode(OCR_HANDLE handle, int mode);
 
+// SLANet calls fail and clear table results if no table model is loaded.
+// Bordered table mode (1) does not require a table model.
 _QM_OCR_API OCR_BOOL
 OcrDetectTable(OCR_HANDLE handle, const char *imgPath, const char *imgName, OCR_PARAM *pParam);
 
