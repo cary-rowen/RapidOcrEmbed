@@ -37,6 +37,16 @@ jobs:
         run: python -m unittest discover -s RapidOcrEmbed/tests -p 'test_*.py'
       - name: Compile MNN, converter, OpenCV and ONNX Runtime
         run: python RapidOcrEmbed/build_dependencies.py --jobs 2
+      - name: Check relocated ONNX Runtime package
+        run: |
+          Move-Item 'build/source-deps/install/onnxruntime' 'build/onnxruntime-package-check'
+          cmake -S RapidOcrEmbed/tests/source_dependencies -B build/source-package-check -G "Visual Studio 17 2022" -A x64 -T v143,host=x64 "-DCMAKE_PREFIX_PATH=$env:GITHUB_WORKSPACE/build/onnxruntime-package-check"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build/source-package-check --config Release --parallel 2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & build/source-package-check/Release/source_dependencies.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Move-Item 'build/onnxruntime-package-check' 'build/source-deps/install/onnxruntime'
       - uses: actions/upload-artifact@v4
         with:
           name: source-dependencies-windows-x64
@@ -89,6 +99,7 @@ jobs:
           Copy-Item 'LICENSES/*' "$package/LICENSES"
           Copy-Item 'build/source-deps/install/build-manifest.json' $package
           Copy-Item 'build/source-deps/install/onnxruntime/dependencies.txt' "$package/LICENSES/onnxruntime-dependencies.txt"
+          Copy-Item 'build/source-deps/install/onnxruntime/onnxruntime-install.patch' $package
           Get-FileHash "$package/*.dll" -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $([IO.Path]::GetFileName($_.Path))" } | Set-Content "$package/SHA256SUMS.txt" -Encoding utf8
           Compress-Archive -Path "$package/*" -DestinationPath "$package.zip"
       - name: Test packaged DLL and import library

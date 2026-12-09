@@ -1,5 +1,6 @@
 """Build the Windows x64 static dependencies and MNN converter from pinned sources."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -9,6 +10,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parent
 SOURCES = json.loads((ROOT / "dependencies.json").read_text(encoding="utf-8"))
+ORT_PATCH = ROOT / "cmake" / "onnxruntime-install.patch"
 
 
 def run(*args):
@@ -33,6 +35,11 @@ def build(name, workspace, options, jobs, source_subdir="", targets=()):
     binary = workspace / "build" / name
     prefix = workspace / "install" / name
     checkout(SOURCES[name], source)
+    if name == "onnxruntime":
+        if subprocess.run(["git", "-C", str(source), "apply", "--reverse", "--check", str(ORT_PATCH)],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+            run("git", "-C", source, "apply", "--check", ORT_PATCH)
+            run("git", "-C", source, "apply", ORT_PATCH)
     configure = [
         "cmake", "-S", source / source_subdir, "-B", binary,
         "-G", "Visual Studio 17 2022", "-A", "x64", "-T", "v143,host=x64",
@@ -59,6 +66,7 @@ def build(name, workspace, options, jobs, source_subdir="", targets=()):
         for header in (binary / "_deps" / "safeint-src").glob("*.hpp"):
             shutil.copy2(header, prefix / "include")
         shutil.copy2(source / "cmake" / "deps.txt", prefix / "dependencies.txt")
+        shutil.copy2(ORT_PATCH, prefix)
     shutil.copy2(source / ("LICENSE.txt" if name == "mnn" else "LICENSE"), prefix / "LICENSE")
     return [str(arg) for arg in configure]
 
@@ -73,9 +81,10 @@ def main():
     if args.jobs < 1:
         parser.error("--jobs must be positive")
     workspace = args.work_dir.resolve()
-    manifest = {"sources": SOURCES, "configure": {}}
     manifest_path = workspace / "install" / "build-manifest.json"
     manifest_path.unlink(missing_ok=True)
+    manifest = {"sources": SOURCES, "configure": {},
+                "patches": {ORT_PATCH.name: hashlib.sha256(ORT_PATCH.read_bytes()).hexdigest()}}
     manifest["configure"]["mnn"] = build("mnn", workspace, [
         "-DMNN_BUILD_SHARED_LIBS=OFF", "-DMNN_WIN_RUNTIME_MT=ON", "-DMNN_SEP_BUILD=OFF",
         "-DMNN_BUILD_CONVERTER=ON", "-DMNN_BUILD_TOOLS=OFF", "-DMNN_BUILD_TEST=OFF",
@@ -95,6 +104,9 @@ def main():
         "-Donnxruntime_ENABLE_PYTHON=OFF", "-Donnxruntime_USE_CUDA=OFF",
         "-Donnxruntime_USE_DML=OFF", "-Donnxruntime_USE_TELEMETRY=OFF",
         "-Dprotobuf_MSVC_STATIC_RUNTIME=ON", "-Donnxruntime_USE_VCPKG=OFF",
+        "-DABSL_MSVC_STATIC_RUNTIME=ON", "-DONNX_USE_MSVC_STATIC_RUNTIME=ON",
+        "-DGSL_INSTALL=ON",
+        "-DFETCHCONTENT_TRY_FIND_PACKAGE_MODE=NEVER",
     ], args.jobs, source_subdir="cmake")
     manifest["cmake"] = subprocess.check_output(["cmake", "--version"], text=True).strip()
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
