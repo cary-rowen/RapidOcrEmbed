@@ -28,8 +28,13 @@ int main(int argc, char** argv) {
         catch (const std::exception&) { rejected = true; }
         require(rejected, "Invalid model was accepted before initialization");
         require(!net.isInitialized(), "A failed first load must not mark the model ready");
-        net.loadDict(argv[2]);
         net.initModel(std::string(argv[1]));
+        require(!net.isInitialized(), "A model without its dictionary must not be ready");
+        rejected = false;
+        try { net.recognize(input, 0, 1024); }
+        catch (const std::logic_error&) { rejected = true; }
+        require(rejected, "Table inference without a dictionary must reject the call");
+        net.loadDict(argv[2]);
         require(net.isInitialized(), "A loaded table model must be ready");
         const auto expected = net.recognize(input, 0, 1024);
         require(!expected.htmlStructure.empty(), "Table inference returned no structure");
@@ -40,6 +45,17 @@ int main(int argc, char** argv) {
                     actual.structureScore == expected.structureScore &&
                     actual.cellBoxes == expected.cellBoxes, "Table session changed after reload/failure");
         };
+        const unsigned char emptyDict[] = {'\n', '\r', '\n'};
+        for (int failure = 0; failure < 3; ++failure) {
+            rejected = false;
+            try {
+                if (failure == 0) net.loadDict(std::string(argv[2]) + ".missing");
+                else if (failure == 1) net.loadDict(emptyDict, sizeof(emptyDict));
+                else net.loadDict(nullptr, 1);
+            } catch (const std::exception&) { rejected = true; }
+            require(rejected, "Invalid dictionary was accepted");
+            check();
+        }
         for (int i = 0; i < 3; ++i) {
             {
                 std::vector<unsigned char> temporary(bytes.size() + 1);

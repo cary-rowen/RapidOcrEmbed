@@ -98,6 +98,8 @@ std::vector<Ort::AllocatedStringPtr> getOutputNames(Ort::Session *session);
 
 void saveImg(cv::Mat &img, const char *imgPath);
 
+cv::Mat readImageFile(const char *path, const char *imgName);
+
 std::string getSrcImgFilePath(const char *path, const char *imgName);
 
 std::string getResultTxtFilePath(const char *path, const char *imgName);

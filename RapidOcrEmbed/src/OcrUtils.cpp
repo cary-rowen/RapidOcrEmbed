@@ -2,6 +2,7 @@
 #include <opencv2/imgproc.hpp>
 #include <opencv2/imgcodecs.hpp>
 #include <numeric>
+#include <memory>
 #include "OcrUtils.h"
 #include "clipper.hpp"
 
@@ -346,6 +347,23 @@ std::vector<Ort::AllocatedStringPtr> getOutputNames(Ort::Session *session) {
 
 void saveImg(cv::Mat &img, const char *imgPath) {
     cv::imwrite(imgPath, img);
+}
+
+cv::Mat readImageFile(const char *path, const char *imgName) {
+    if (!path || !imgName) return {};
+    const auto filename = strToWstr(getSrcImgFilePath(path, imgName));
+    HANDLE raw = CreateFileW(filename.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL,
+                             OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (raw == INVALID_HANDLE_VALUE) return {};
+    // Close the handle even if allocating the image buffer or decoding throws.
+    std::unique_ptr<void, decltype(&CloseHandle)> file(raw, CloseHandle);
+    DWORD size = GetFileSize(file.get(), NULL);
+    if (size == INVALID_FILE_SIZE || size == 0) return {};
+    std::vector<BYTE> buffer(size);
+    DWORD bytesRead = 0;
+    if (!ReadFile(file.get(), buffer.data(), size, &bytesRead, NULL) || bytesRead != size)
+        return {};
+    return cv::imdecode(buffer, cv::IMREAD_COLOR);
 }
 
 std::string getSrcImgFilePath(const char *path, const char *imgName) {

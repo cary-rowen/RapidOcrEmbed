@@ -41,7 +41,7 @@ public:
 
     TableResult recognize(const cv::Mat &src, int padding, int maxSideLen);
 
-    bool isInitialized() const { return session != nullptr; }
+    bool isInitialized() const { return session != nullptr && !charDict.empty(); }
 
     void fillCellTexts(TableResult &result, const std::vector<TextBlock> &ocrBlocks);
 
