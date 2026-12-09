@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: source-dll-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   dependencies:
     name: Build dependencies from source
