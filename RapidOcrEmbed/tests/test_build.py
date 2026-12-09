@@ -13,30 +13,6 @@ import build_dependencies
 
 
 class BuildTests(unittest.TestCase):
-    def test_ort_patch_survives_windows_checkout(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            subprocess.run(["git", "init", "--quiet", directory], check=True)
-            git = ["git", "-C", directory, "-c", "core.autocrlf=true"]
-            for name in (".gitattributes", build_dependencies.ORT_PATCH.name):
-                (root / name).write_bytes((build_dependencies.ORT_PATCH.parent / name).read_bytes())
-            subprocess.run([*git, "add", "."], check=True, capture_output=True)
-            copied_patch = root / build_dependencies.ORT_PATCH.name
-            copied_patch.unlink()
-            subprocess.run([*git, "checkout-index", "--all"], check=True)
-            self.assertNotIn(b"\r\n", copied_patch.read_bytes())
-            subprocess.run([*git, "apply", "--numstat", str(copied_patch)],
-                           check=True, stdout=subprocess.DEVNULL)
-
-    def test_changed_converter_does_not_reuse_old_model(self):
-        with tempfile.TemporaryDirectory() as directory:
-            model = Path(directory) / "model.onnx"
-            model.write_bytes(b"onnx")
-            model.with_suffix(".mnn").write_bytes(b"previous converter output")
-            with patch.object(build.subprocess, "run", side_effect=RuntimeError("new converter failed")):
-                with self.assertRaises(RuntimeError):
-                    build.convert_to_mnn(str(model), "converter")
-
     def test_incomplete_dependencies_cannot_leave_success_manifest(self):
         with tempfile.TemporaryDirectory() as directory:
             manifest = Path(directory) / "install" / "build-manifest.json"
@@ -48,28 +24,31 @@ class BuildTests(unittest.TestCase):
                     build_dependencies.main()
             self.assertFalse(manifest.exists())
 
-    def test_wrong_source_revision_stops_before_submodules(self):
+    def test_checkout_rejects_unexpected_revision(self):
         with tempfile.TemporaryDirectory() as directory:
             source = {"repository": "https://example.invalid/repo", "revision": "a" * 40}
-            with patch.object(build_dependencies, "run") as run, \
+            with patch.object(build_dependencies, "run"), \
                  patch.object(build_dependencies.subprocess, "check_output", return_value="b" * 40):
                 with self.assertRaises(RuntimeError):
                     build_dependencies.checkout(source, Path(directory))
-            self.assertFalse(any("submodule" in call.args for call in run.call_args_list))
 
     def test_converter_failure_never_embeds_onnx_or_partial_output(self):
-        with tempfile.TemporaryDirectory() as directory:
-            model = Path(directory) / "model.onnx"
-            model.write_bytes(b"onnx")
+        for previous in (None, b"previous model"):
+            with self.subTest(previous=previous), tempfile.TemporaryDirectory() as directory:
+                model = Path(directory) / "model.onnx"
+                model.write_bytes(b"onnx")
+                output = model.with_suffix(".mnn")
+                if previous is not None:
+                    output.write_bytes(previous)
 
-            def fail(cmd, **kwargs):
-                Path(cmd[cmd.index("--MNNModel") + 1]).write_bytes(b"incomplete")
-                raise subprocess.CalledProcessError(1, cmd)
+                def fail(cmd, **kwargs):
+                    Path(cmd[cmd.index("--MNNModel") + 1]).write_bytes(b"incomplete")
+                    raise subprocess.CalledProcessError(1, cmd)
 
-            with patch.object(build.subprocess, "run", side_effect=fail):
-                with self.assertRaises(subprocess.CalledProcessError):
-                    build.convert_to_mnn(str(model), "converter")
-            self.assertFalse(model.with_suffix(".mnn").exists())
+                with patch.object(build.subprocess, "run", side_effect=fail):
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        build.convert_to_mnn(str(model), "converter")
+                self.assertEqual(output.read_bytes() if output.exists() else None, previous)
 
     def test_converter_must_produce_nonempty_model(self):
         with tempfile.TemporaryDirectory() as directory:

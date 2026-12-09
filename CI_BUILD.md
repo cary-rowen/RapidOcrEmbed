@@ -24,7 +24,8 @@ CI 检查最终 DLL 不依赖外部 MNN、ORT、OpenCV 或动态 VC CRT DLL。
 ORT 的传递依赖版本/校验值见包内 `LICENSES/onnxruntime-dependencies.txt`。
 ORT 另应用 `RapidOcrEmbed/cmake/onnxruntime-install.patch`，启用传递依赖安装并修正
 静态 CMake 包的路径；不改推理代码。补丁和它的 SHA256 随构建清单一起发布。
-上传依赖前，CI 将安装包移到另一目录，用独立程序验证配置、链接及 ORT 初始化。
+small/medium 在全新的 CI 机器上只接收安装产物，通过真实 DLL 的编译和推理测试
+验证依赖包完整性；构建脚本单元测试在依赖任务中运行一次。
 
 “源码构建”指上述程序库与转换器；MSVC、Windows SDK、Python、CMake、Git 是构建工具。
 官方预训练 ONNX 权重和字典配置仍由 `download_models.py` 从固定提交下载，
