@@ -33,7 +33,8 @@
 RapidOcrEmbed/
 ├── CMakeLists.txt            # CMake build (BIN / JNI / CLIB targets)
 ├── build.py                  # One-shot build for tiny/small/medium DLLs
-├── OcrCRTLinkage.cmake       # Static CRT (/MT) linker config
+├── build_dependencies.py   # Build pinned static dependencies and MNN converter
+├── dependencies.json       # Source revisions
 ├── include/                  # Public headers
 │   ├── OcrLite.h             # C++ high-level API
 │   ├── OcrLiteCApi.h         # C ABI (exported by the DLL)
@@ -60,7 +61,7 @@ RapidOcrEmbed/
 
 > ⚠ **`onnxruntime-static/`, `opencv-static/`, `include/models/`, `output/`,
 > `模型转二进制/models/` are NOT in git** (huge or auto-generated).
-> Download the static deps from [Releases](../../releases) or build them yourself.
+> The current DLL build compiles dependencies from source; see [CI_BUILD.md](../CI_BUILD.md).
 
 ## 🚀 Quick start (use the pre-built DLL)
 
@@ -92,25 +93,16 @@ dll.OcrDestroy(handle)
 
 ### Requirements
 
-- **Visual Studio 2019 (v142)** or newer with C++ workload
-- **CMake ≥ 3.17**
-- **Python 3.8+** with `pyyaml` (for the embed step)
-- Static **ONNX Runtime** and **OpenCV** packages (see Releases)
+- **Visual Studio 2022 / v143**, with C++ workload and Windows SDK
+- **Python 3.11 x64** and Git; pinned Python build tools are installed below
 
 ### Steps
 
 ```bash
-# 1. Put the static deps in place
-#    onnxruntime-static/windows-x64/   (contains include/ + lib/)
-#    opencv-static/windows-x64/        (OpenCV static build)
-
-# 2. (Optional) Generate embedded-model headers from your .onnx
-python "模型转二进制/embed_models.py"
-#    → writes include/models/model_det.h, model_cls.h, model_rec.h, model_keys.h
-
-# 3. Build all three variants (tiny / small / medium)
-python build.py
-#    → produces output/RapidOcrOnnx_{tiny,small,medium}.{dll,lib}
+python -m pip install PyYAML==6.0.3 cmake==3.31.10
+python build_dependencies.py --jobs 2
+python download_models.py small
+python build.py small --quant none --dll-only
 ```
 
 ### CMake options
@@ -118,9 +110,9 @@ python build.py
 | Option | Values | Default | Description |
 |--------|--------|---------|-------------|
 | `OCR_OUTPUT` | `BIN` / `CLIB` / `JNI` | `BIN` | Executable / **DLL+LIB** / Java binding |
-| `OCR_ONNX` | `CPU` / `CUDA` | `CPU` | Inference provider |
+| `OCR_ONNX` | `CPU` | `CPU` | Source recipe builds CPU providers |
 | `OCR_EMBEDDED_MODELS` | `ON` / `OFF` | `OFF` | Bake models into the binary |
-| `OCR_BUILD_CRT` | `True` / `False` | — | Use static CRT `/MT` |
+| `OCR_DEPS_DIR` | Path | `../build/source-deps/install` | Source-built dependencies; static CRT `/MT` |
 
 ## 📖 C API reference
 
@@ -236,7 +228,7 @@ See [`NOTICE`](NOTICE) for the full attribution list.
 
 > ⚠ `onnxruntime-static/`、`opencv-static/`、`include/models/`、`output/`、
 > `模型转二进制/models/` 因体积过大或为自动生成，**不会提交到 git**。
-> 请从 [Releases](../../releases) 下载依赖包后解压到对应目录。
+> 当前 DLL 构建从源码编译依赖，详见 [CI_BUILD.md](../CI_BUILD.md)。
 
 ## 🚀 快速使用（直接用预编译 DLL）
 
@@ -265,25 +257,16 @@ dll.OcrDestroy(handle)
 
 ### 环境要求
 
-- **Visual Studio 2019 (v142)** 及以上，含 C++ 工作负载
-- **CMake ≥ 3.17**
-- **Python 3.8+**，安装 `pyyaml`（内嵌步骤需要）
-- 静态版 **ONNX Runtime** 与 **OpenCV**（见 Releases）
+- **Visual Studio 2022 / v143**，含 C++ 工作负载与 Windows SDK
+- **Python 3.11 x64**、Git；下列命令安装固定版本的构建工具
 
 ### 步骤
 
 ```bash
-# 1. 放置静态依赖
-#    onnxruntime-static/windows-x64/   (含 include/ 与 lib/)
-#    opencv-static/windows-x64/        (OpenCV 静态库)
-
-# 2.（可选）从 .onnx 生成内嵌模型头文件
-python "模型转二进制/embed_models.py"
-#    → 生成 include/models/model_det.h / model_cls.h / model_rec.h / model_keys.h
-
-# 3. 编译三个版本
-python build.py
-#    → 输出 output/RapidOcrOnnx_{tiny,small,medium}.{dll,lib}
+python -m pip install PyYAML==6.0.3 cmake==3.31.10
+python build_dependencies.py --jobs 2
+python download_models.py small
+python build.py small --quant none --dll-only
 ```
 
 ### CMake 选项
@@ -291,9 +274,9 @@ python build.py
 | 选项 | 取值 | 默认 | 说明 |
 |------|------|------|------|
 | `OCR_OUTPUT` | `BIN` / `CLIB` / `JNI` | `BIN` | 可执行程序 / **DLL+LIB** / Java 绑定 |
-| `OCR_ONNX` | `CPU` / `CUDA` | `CPU` | 推理后端 |
+| `OCR_ONNX` | `CPU` | `CPU` | 源码方案构建 CPU 推理后端 |
 | `OCR_EMBEDDED_MODELS` | `ON` / `OFF` | `OFF` | 是否把模型编进二进制 |
-| `OCR_BUILD_CRT` | `True` / `False` | — | 使用静态 CRT `/MT` |
+| `OCR_DEPS_DIR` | 路径 | `../build/source-deps/install` | 源码依赖目录，统一使用静态 CRT `/MT` |
 
 ## 📖 C API 接口
 

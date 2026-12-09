@@ -27,7 +27,7 @@ Modifications made in this derivative include (non-exhaustive):
   * Pre-built tiny / small / medium Windows x64 variants.
 
 Files that constitute the derivative/modified code include, among others:
-  CMakeLists.txt, OcrCRTLinkage.cmake, build.py,
+  CMakeLists.txt, build_dependencies.py, dependencies.json, build.py,
   include/*.h, src/*.cpp,
   模型转二进制/*.py, 测试/*.py
 

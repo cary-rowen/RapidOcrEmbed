@@ -348,6 +348,7 @@ def build_version(version, base_dir, models_dir, quant="none", dll_only=False):
     # CMake 配置
     cmake_cmd = [
         "cmake",
+        "-G", "Visual Studio 17 2022",
         "-T", f"{BUILD_CMAKE_T},host=x64",
         "-A", BUILD_CMAKE_A,
         f"-DCMAKE_INSTALL_PREFIX=install",
