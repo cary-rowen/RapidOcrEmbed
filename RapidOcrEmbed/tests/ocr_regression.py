@@ -53,7 +53,7 @@ def main():
             block_text = text("OcrGetBlockText", handle, index)
             scores = (c.c_float * max(1, len(block_text)))()
             length = dll.OcrGetBlockCharScores(handle, index, scores, len(scores))
-            assert length > 0, "Fixture block must include character scores"
+            assert length == len(block_text.decode("utf-8")) > 0, "Fixture character scores are incomplete"
             blocks.append((block_text, list(scores[:length])))
         return text("OcrGetResult", handle), blocks
 
@@ -78,6 +78,8 @@ def main():
             actual, actual_blocks = recognize(embedded)
             assert (actual, actual_blocks) == (expected, expected_blocks), "File/embedded OCR differs"
             assert b"me too" in actual.lower() and b"love you" in actual.lower(), "Fixture spaces were lost"
+            assert dll.OcrDetectTableMem(embedded, data, len(data), None), \
+                "A loaded table model must accept a non-table image"
 
             table_data = (root / "测试" / "333.jpg").read_bytes()
             (temp / "table.jpg").write_bytes(table_data)
@@ -89,6 +91,7 @@ def main():
                 assert call(), "Bordered table mode must work without a table model"
                 assert dll.OcrGetTableCellCount(file_handle) > 0
                 assert text("OcrGetTableResult", file_handle)
+                assert text("OcrGetTableOcrText", file_handle)
                 dll.OcrSetTableMode(file_handle, 0)
                 assert not call(), "An unloaded SLANet model must return failure"
                 assert dll.OcrGetTableCellCount(file_handle) == 0
