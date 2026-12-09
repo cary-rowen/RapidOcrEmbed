@@ -69,10 +69,10 @@ void TableNet::initModel(const unsigned char* modelData, size_t modelSize) {
 #endif
 
 void TableNet::loadDict(const std::string &dictPath) {
-    charDict.clear();
+    std::vector<std::string> nextDict;
     std::ifstream file(dictPath);
     if (!file.is_open()) {
-        return;
+        throw std::runtime_error("TableNet: Failed to open dictionary: " + dictPath);
     }
     std::string line;
     while (std::getline(file, line)) {
@@ -81,10 +81,12 @@ void TableNet::loadDict(const std::string &dictPath) {
             line.pop_back();
         }
         if (!line.empty()) {
-            charDict.push_back(line);
+            nextDict.push_back(line);
         }
     }
     file.close();
+    if (nextDict.empty()) throw std::runtime_error("TableNet: Empty dictionary");
+    charDict.swap(nextDict);
     fprintf(stderr, "[TableNet] loadDict: %d entries loaded\n", (int)charDict.size());
     for (int i = 0; i < (int)charDict.size(); i++) {
         fprintf(stderr, "  [%d]='%s' (len=%d)\n", i, charDict[i].c_str(), (int)charDict[i].size());
@@ -93,7 +95,8 @@ void TableNet::loadDict(const std::string &dictPath) {
 
 #ifdef __EMBEDDED_MODELS__
 void TableNet::loadDict(const unsigned char* dictData, size_t dictSize) {
-    charDict.clear();
+    if (!dictData || !dictSize) throw std::invalid_argument("Empty table dictionary");
+    std::vector<std::string> nextDict;
     std::string dictStr(reinterpret_cast<const char*>(dictData), dictSize);
     std::istringstream iss(dictStr);
     std::string line;
@@ -102,9 +105,11 @@ void TableNet::loadDict(const unsigned char* dictData, size_t dictSize) {
             line.pop_back();
         }
         if (!line.empty()) {
-            charDict.push_back(line);
+            nextDict.push_back(line);
         }
     }
+    if (nextDict.empty()) throw std::runtime_error("TableNet: Empty dictionary");
+    charDict.swap(nextDict);
 }
 #endif
 
@@ -294,14 +299,15 @@ TableResult TableNet::decodeOutput(std::vector<Ort::Value> &outputs,
 }
 
 TableResult TableNet::recognize(const cv::Mat &src, int pad, int maxSideLen) {
-    if (!session) throw std::logic_error("Table model has not been initialized");
+    if (!isInitialized()) throw std::logic_error("Table model has not been initialized");
+    if (src.empty()) throw std::invalid_argument("Empty table image");
     int srcWidth = src.cols;
     int srcHeight = src.rows;
 
     int targetSize = 488;
     float scale = (float)targetSize / std::max(srcWidth, srcHeight);
-    int dstWidth = (int)(srcWidth * scale);
-    int dstHeight = (int)(srcHeight * scale);
+    int dstWidth = std::max(1, (int)(srcWidth * scale));
+    int dstHeight = std::max(1, (int)(srcHeight * scale));
 
     cv::Mat srcResize;
     cv::resize(src, srcResize, cv::Size(dstWidth, dstHeight));

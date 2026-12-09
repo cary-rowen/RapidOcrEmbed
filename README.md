@@ -271,6 +271,12 @@ them through another CRT. `OcrFreeResult(NULL)` is safe. Allocation failure retu
 zero and a null pointer. The caller-buffer `OcrGetResult`/`OcrGetTableResult` APIs
 need no DLL allocation or corresponding free.
 
+All six detection functions accept a null parameter pointer and use the existing
+defaults (OCR: angle classification on; tables: off). Each call resets its own
+OCR or table results. Unreadable images and caught inference errors return false/0
+with those results empty; they no longer leave the previous image's results behind.
+File initialization fails if a required dictionary is missing or empty.
+
 ### OCR_PARAM Struct
 
 ```c
@@ -591,6 +597,10 @@ python build_msvc.py --clean
 的空字符串（仍分配 1 字节）。缓冲区在 `OcrDestroy` 后仍有效，但须在卸载 DLL 前释放，
 不要通过其他 CRT 释放。`OcrFreeResult(NULL)` 安全；分配失败返回 0 并输出空指针。
 使用调用者自备缓冲区的 `OcrGetResult`/`OcrGetTableResult` 无需这一步。
+
+六个识别接口均支持空参数指针，使用原有默认值（普通 OCR 开启方向分类，表格关闭）。
+每次调用都会重置对应的 OCR 或表格结果。图片无法读取或推理抛出异常时返回 false/0，
+对应结果为空，不再保留上一张图的数据。文件初始化时，必需的字典缺失或为空会返回失败。
 
 ### OCR_PARAM 结构体
 

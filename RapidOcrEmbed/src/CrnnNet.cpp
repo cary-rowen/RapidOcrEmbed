@@ -43,9 +43,9 @@ void CrnnNet::initModel(const std::string &pathStr, const std::string &keysPath)
             keys.push_back(line);
         }
     } else {
-        printf("The keys.txt file was not found\n");
-        return;
+        throw std::runtime_error("CrnnNet: Failed to open dictionary: " + keysPath);
     }
+    if (keys.empty()) throw std::runtime_error("CrnnNet: Empty dictionary");
     keys.insert(keys.begin(), "#");
     keys.emplace_back(" ");
     printf("total keys size(%lu)\n", keys.size());
@@ -79,7 +79,7 @@ void CrnnNet::initModel(const unsigned char* modelData, size_t modelSize,
     }
 
     if (keys.empty()) {
-        printf("Warning: keys is empty\n");
+        throw std::runtime_error("CrnnNet: Empty dictionary");
     } else if (keys.back() != " ") {
         // Generated dictionaries include blank but may omit the final space class.
         keys.emplace_back(" ");

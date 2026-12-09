@@ -159,42 +159,8 @@ cv::Mat makePadding(cv::Mat &src, const int padding) {
 OcrResult OcrLite::detect(const char *path, const char *imgName,
                           const int padding, const int maxSideLen,
                           float boxScoreThresh, float boxThresh, float unClipRatio, bool doAngle) {
-    // Convert path and name to UTF-8 string
-    std::string imgFile = getSrcImgFilePath(path, imgName);
-    
-    // Convert UTF-8 path to wide string
-    int size_needed = MultiByteToWideChar(CP_UTF8, 0, imgFile.c_str(), -1, NULL, 0);
-    std::wstring wimgFile(size_needed, 0);
-    MultiByteToWideChar(CP_UTF8, 0, imgFile.c_str(), -1, &wimgFile[0], size_needed);
-    
-    // Use wide char API to read file
-    HANDLE hFile = CreateFileW(wimgFile.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (hFile == INVALID_HANDLE_VALUE) {
-        Logger("Failed to open file: %s\n", imgFile.c_str());
-        return OcrResult();
-    }
-
-
-    if (hFile == INVALID_HANDLE_VALUE) {
-        Logger("Failed to open file: %s\n", imgFile.c_str());
-        return OcrResult();
-    }
-    DWORD fileSize = GetFileSize(hFile, NULL);
-    if (fileSize == INVALID_FILE_SIZE) {
-        Logger("Failed to get file size: %s\n", imgFile.c_str());
-        CloseHandle(hFile);
-        return OcrResult();
-    }
-    std::vector<BYTE> buffer(fileSize);
-    DWORD bytesRead;
-    if (!ReadFile(hFile, buffer.data(), fileSize, &bytesRead, NULL) || bytesRead != fileSize) {
-        Logger("Failed to read file: %s (read %d/%d bytes)\n", imgFile.c_str(), bytesRead, fileSize);
-        CloseHandle(hFile);
-        return OcrResult();
-    }
-    CloseHandle(hFile);
-
-    cv::Mat originSrc = cv::imdecode(buffer, cv::IMREAD_COLOR);
+    cv::Mat originSrc = readImageFile(path, imgName);
+    if (originSrc.empty()) return {};
     int originMaxSide = (std::max)(originSrc.cols, originSrc.rows);
     int resize;
     if (maxSideLen <= 0 || maxSideLen > originMaxSide) {
@@ -214,6 +180,7 @@ OcrResult OcrLite::detect(const char *path, const char *imgName,
 
 OcrResult OcrLite::detect(const cv::Mat &mat, int padding, int maxSideLen, float boxScoreThresh, float boxThresh,
                           float unClipRatio, bool doAngle) {
+    if (mat.empty()) return {};
     cv::Mat originSrc = mat;
     int originMaxSide = (std::max)(originSrc.cols, originSrc.rows);
     int resize;

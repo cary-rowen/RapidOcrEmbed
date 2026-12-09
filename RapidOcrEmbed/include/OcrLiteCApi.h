@@ -35,6 +35,7 @@ typedef struct __ocr_param {
 /*
 By default, nThreads should be the number of threads
 */
+// Initialization fails if a required model/dictionary cannot be loaded or the dictionary is empty.
 _QM_OCR_API OCR_HANDLE
 OcrInit(const char *szDetModel, const char *szClsModel, const char *szRecModel, const char *szKeyPath, int nThreads);
 
@@ -43,6 +44,9 @@ _QM_OCR_API OCR_HANDLE
 OcrInitEmbedded(int nThreads);
 #endif
 
+// Detection accepts NULL pParam: OCR defaults to doAngle=1, tables to doAngle=0.
+// Each detection resets its own results (OCR text/blocks or table results).
+// Bad images and caught inference exceptions return FALSE/0 with those results empty.
 _QM_OCR_API OCR_BOOL
 OcrDetect(OCR_HANDLE handle, const char *imgPath, const char *imgName, OCR_PARAM *pParam);
 

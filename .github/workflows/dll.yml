@@ -82,7 +82,7 @@ jobs:
           Copy-Item 'RapidOcrEmbed/模型转二进制/models/SLANet_plus_onnx/SLANet_plus.onnx' $model
           Copy-Item 'RapidOcrEmbed/模型转二进制/models/slanet_keys.txt' $dictionary
           & RapidOcrEmbed/win-CLIB-CPU-x64-${{ matrix.model }}/Release/table_lifetime.exe $model $dictionary
-      - name: Check OCR parity and unloaded table models
+      - name: Check OCR parity and failed-call recovery
         run: python RapidOcrEmbed/tests/ocr_regression.py dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.dll ${{ matrix.model }}
       - uses: actions/upload-artifact@v4
         with:
