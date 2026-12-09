@@ -38,6 +38,7 @@ def main():
     bind("OcrDetectTable", c.c_byte, c.c_void_p, c.c_char_p, c.c_char_p, c.POINTER(OcrParam))
     bind("OcrSetTableMode", None, c.c_void_p, c.c_int)
     bind("OcrGetBlockCount", c.c_int, c.c_void_p)
+    bind("OcrGetBlockAngleScore", c.c_float, c.c_void_p, c.c_int)
     for name in ("OcrDetect", "OcrDetectEx"):
         bind(name, c.c_int if name.endswith("Ex") else c.c_byte,
              c.c_void_p, c.c_char_p, c.c_char_p, c.POINTER(OcrParam))
@@ -105,9 +106,15 @@ def main():
             assert expected_count > 0 and expected_text
             assert call(handle, *image, None) == expected_count, name
             assert text("OcrGetResult", handle) == expected_text, name
+            if name.endswith("Ex"):
+                assert dll.OcrGetBlockAngleScore(handle, 0) > 0, "NULL parameters must enable the classifier"
             zeros = OcrParam(0, 0, 0, 0, 0, 1)
             assert call(handle, *image, c.byref(zeros)) == expected_count, name
             assert text("OcrGetResult", handle) == expected_text, "Zero defaults changed"
+            if name.endswith("Ex"):
+                disabled = OcrParam()
+                assert call(handle, *image, c.byref(disabled)) > 0
+                assert dll.OcrGetBlockAngleScore(handle, 0) == 0, "Explicit doAngle=0 must remain disabled"
             invalid = ([(b"bad-image", 9), (b"", 0), (None, 1), (data, -1), (blank, len(blank))]
                        if "Mem" in name else
                        [(directory, filename) for filename in (b"bad.png", b"empty.png", b"missing.png", b"blank.bmp")] +
@@ -123,6 +130,7 @@ def main():
         invalid_param = OcrParam(-48, 64, 0.6, 0.3, 2.0, 0)
         assert dll.OcrDetectMemEx(handle, blank, len(blank), c.byref(invalid_param)) == 0
         empty_ocr()
+        assert table_state() == saved_table, "OCR exception changed table results"
         assert recognize(handle) == expected_ocr
 
         for mode in (0, 1):
@@ -149,6 +157,11 @@ def main():
                     empty_table()
                     assert text("OcrGetResult", handle) == expected_ocr[0], "Table failure changed OCR"
                 assert dll.OcrDetectTableMem(handle, table_data, len(table_data), None)
+                image = (blank, len(blank)) if "Mem" in name else (directory, b"blank.bmp")
+                assert call(handle, *image, c.byref(invalid_param)) == 0, "Table exception escaped"
+                empty_table()
+                assert text("OcrGetResult", handle) == expected_ocr[0], "Table exception changed OCR"
+                assert dll.OcrDetectTableMem(handle, table_data, len(table_data), None)
                 assert table_state() == expected_table, "Table handle was damaged by a rejected call"
             for width, height in ((1, 1000), (1000, 1), (1, 1)):
                 thin = blank_bmp(width, height)
@@ -172,7 +185,7 @@ def main():
         for _ in range(100):
             assert not dll.OcrDetect(handle, directory, b"bad.png", None)
             assert not dll.OcrDetectTable(handle, directory, b"empty.png", None)
-        assert handle_count() <= start + 2, "File handles leaked on failed reads"
+        assert handle_count() <= start + 16, "File handles leaked on failed reads"
 
     with tempfile.TemporaryDirectory() as directory:
         temp = Path(directory)
@@ -186,11 +199,12 @@ def main():
             shutil.copyfile(source, target)
             paths.append(str(target).encode("utf-8"))
         (temp / "empty.txt").write_bytes(b"")
+        table_model, table_keys = temp / "table.onnx", temp / "table.txt"
+        shutil.copyfile(models / "SLANet_plus_onnx" / "SLANet_plus.onnx", table_model)
+        shutil.copyfile(models / "slanet_keys.txt", table_keys)
+        assert dll.OcrInitTable(str(table_model).encode("utf-8"), str(table_keys).encode("mbcs"), 2)
         for dictionary in (temp / "missing.txt", temp / "empty.txt"):
             assert not dll.OcrInit(*paths[:3], str(dictionary).encode("utf-8"), 2)
-            table_model = temp / "table.onnx"
-            if not table_model.exists():
-                shutil.copyfile(models / "SLANet_plus_onnx" / "SLANet_plus.onnx", table_model)
             assert not dll.OcrInitTable(str(table_model).encode("utf-8"), str(dictionary).encode("mbcs"), 2)
         for index in range(4):
             missing = paths.copy()

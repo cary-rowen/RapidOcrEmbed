@@ -30,8 +30,11 @@ int main(int argc, char** argv) {
         require(!net.isInitialized(), "A failed first load must not mark the model ready");
         net.initModel(std::string(argv[1]));
         require(!net.isInitialized(), "A model without its dictionary must not be ready");
+        rejected = false;
+        try { net.recognize(input, 0, 1024); }
+        catch (const std::logic_error&) { rejected = true; }
+        require(rejected, "Table inference without a dictionary must reject the call");
         net.loadDict(argv[2]);
-        net.initModel(std::string(argv[1]));
         require(net.isInitialized(), "A loaded table model must be ready");
         const auto expected = net.recognize(input, 0, 1024);
         require(!expected.htmlStructure.empty(), "Table inference returned no structure");
