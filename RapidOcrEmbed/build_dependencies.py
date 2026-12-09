@@ -81,7 +81,7 @@ def main():
         "-DMNN_BUILD_CONVERTER=ON", "-DMNN_BUILD_TOOLS=OFF", "-DMNN_BUILD_TEST=OFF",
         "-Dprotobuf_MSVC_STATIC_RUNTIME=ON",
         # These are private symbols, not part of MNN's public API or model format.
-        "-DCMAKE_CXX_FLAGS=/Dflatbuffers=mnn_flatbuffers",
+        "-DCMAKE_CXX_FLAGS_INIT=/Dflatbuffers=mnn_flatbuffers",
     ], args.jobs, targets=("MNN", "MNNConvert"))
     manifest["configure"]["opencv"] = build("opencv", workspace, [
         "-DBUILD_LIST=core,imgproc,imgcodecs", "-DBUILD_WITH_STATIC_CRT=ON",
