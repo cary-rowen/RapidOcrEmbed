@@ -1,10 +1,5 @@
-if (WIN32)
-    cmake_minimum_required(VERSION 3.12)
-elseif (APPLE)
-    cmake_minimum_required(VERSION 3.17)
-elseif (UNIX)
-    cmake_minimum_required(VERSION 3.17)
-endif ()
+cmake_minimum_required(VERSION 3.24)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 project(RapidOcrOnnx)
 
 # Output BIN JNI CLIB
@@ -26,49 +21,28 @@ endif ()
 #set(OCR_OUTPUT "GPU")
 
 set(CMAKE_CXX_STANDARD 17)
-# ONNX Runtime 1.26.0 headers use dynamic exception specifications not allowed in strict C++17
-add_compile_options(/permissive /utf-8)
+if (MSVC)
+    add_compile_options(/utf-8 /W3)
+endif ()
 add_definitions(-DUNICODE -D_UNICODE)
-if (CMAKE_BUILD_TYPE STREQUAL "Debug")
-    add_definitions("-Wall -g -O0")
-else ()
-    add_definitions("-Wall")
-endif ()
 
-# MNN (OCR models: det, cls, rec)
-set(MNN_DIR ${CMAKE_CURRENT_SOURCE_DIR}/MNN_lib)
-if (NOT EXISTS ${MNN_DIR}/lib/MNN.lib)
-    message(FATAL_ERROR "MNN.lib not found at ${MNN_DIR}/lib/MNN.lib")
+set(OCR_DEPS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../build/source-deps/install" CACHE PATH "Source-built dependencies")
+if (NOT EXISTS "${OCR_DEPS_DIR}/build-manifest.json")
+    message(FATAL_ERROR "Run build_dependencies.py first; missing source-build manifest in ${OCR_DEPS_DIR}")
 endif ()
-message(STATUS "MNN_LIB: ${MNN_DIR}/lib/MNN.lib")
-message(STATUS "MNN_INCLUDE: ${MNN_DIR}/include")
-include_directories(${MNN_DIR}/include)
-
-# OnnxRuntime (table model only)
-if (OCR_ONNX STREQUAL "CPU")
-    include(${CMAKE_CURRENT_SOURCE_DIR}/onnxruntime-static/OnnxRuntimeWrapper.cmake)
-elseif (OCR_ONNX STREQUAL "CUDA") # CUDA
-    include(${CMAKE_CURRENT_SOURCE_DIR}/onnxruntime-gpu/OnnxRuntimeWrapper.cmake)
+list(PREPEND CMAKE_PREFIX_PATH "${OCR_DEPS_DIR}/onnxruntime" "${OCR_DEPS_DIR}/opencv")
+set(MNN_DIR "${OCR_DEPS_DIR}/mnn")
+set(MNN_LIB "${MNN_DIR}/lib/MNN.lib")
+if (NOT EXISTS "${MNN_LIB}")
+    message(FATAL_ERROR "Source-built MNN.lib not found: ${MNN_LIB}")
 endif ()
-find_package(OnnxRuntime REQUIRED)
-if (OnnxRuntime_FOUND)
-    message(STATUS "OnnxRuntime_LIBS: ${OnnxRuntime_LIBS}")
-    message(STATUS "OnnxRuntime_INCLUDE_DIRS: ${OnnxRuntime_INCLUDE_DIRS}")
-    include_directories(${OnnxRuntime_INCLUDE_DIRS})
-else ()
-    message(FATAL_ERROR "onnxruntime Not Found!")
-endif (OnnxRuntime_FOUND)
-
-# OpenCV
-set(BUILD_SHARED_LIBS false)
-include(${CMAKE_CURRENT_SOURCE_DIR}/opencv-static/OpenCVWrapperConfig.cmake)
-find_package(OpenCV REQUIRED)
-if (OpenCV_FOUND)
-    message(STATUS "OpenCV_LIBS: ${OpenCV_LIBS}")
-    message(STATUS "OpenCV_INCLUDE_DIRS: ${OpenCV_INCLUDE_DIRS}")
-else ()
-    message(FATAL_ERROR "opencv Not Found!")
-endif (OpenCV_FOUND)
+add_compile_definitions(MNN_BUILD_STATIC_LIBS)
+include_directories("${MNN_DIR}/include" "${OCR_DEPS_DIR}/onnxruntime/include/onnxruntime")
+find_package(onnxruntime CONFIG REQUIRED)
+set(OnnxRuntime_LIBS onnxruntime::onnxruntime)
+set(OpenCV_STATIC ON)
+find_package(OpenCV 4.6 CONFIG REQUIRED COMPONENTS core imgproc imgcodecs)
+include_directories(${OpenCV_INCLUDE_DIRS})
 
 # project include
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -108,15 +82,6 @@ if (OCR_OUTPUT STREQUAL "JNI")
         message(FATAL_ERROR "JNI Not Found!")
     endif ()
 endif ()
-
-set(MNN_LIB ${MNN_DIR}/lib/MNN.lib)
-
-# ⚠️ 链接顺序重要: MNN 必须在 OnnxRuntime_LIBS 前面
-# 原因: MNN 和 ORT 都内置 flatbuffers 库, 有 21 个符号冲突
-#   (Allocator vtable, DefaultAllocator, ReadScalar, EndianScalar 等)
-# MSVC 解析重复符号取第一个定义, MNN 必须先链接以确保 flatbuffers 符号正确
-# 同时 OnnxRuntimeConfig.cmake 中已排除 flatbuffers.lib 避免重复
-# 参见: OnnxRuntimeConfig.cmake 第 16-17 行
 
 if (OCR_OUTPUT STREQUAL "JNI") # JNI
     add_library(RapidOcrOnnx SHARED ${OCR_COMPILE_CODE})
@@ -192,13 +157,4 @@ if (OCR_OUTPUT STREQUAL "CLIB" AND OCR_EMBEDDED_MODELS)
     add_executable(crnn_decode EXCLUDE_FROM_ALL tests/crnn_decode.cpp
             src/CrnnNet.cpp src/OcrUtils.cpp src/clipper.cpp)
     target_link_libraries(crnn_decode ${MNN_LIB} ${OnnxRuntime_LIBS} ${OpenCV_LIBS})
-    if (WIN32)
-        set_property(TARGET table_lifetime APPEND_STRING PROPERTY LINK_FLAGS " /FORCE:MULTIPLE")
-        set_property(TARGET crnn_decode APPEND_STRING PROPERTY LINK_FLAGS " /FORCE:MULTIPLE")
-    endif ()
-endif ()
-
-# Windows Link CRT
-if (OCR_BUILD_CRT STREQUAL "True")
-    include(${CMAKE_CURRENT_SOURCE_DIR}/OcrCRTLinkage.cmake)
 endif ()

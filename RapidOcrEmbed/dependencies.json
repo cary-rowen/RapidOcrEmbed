@@ -1,0 +1,17 @@
+{
+  "mnn": {
+    "repository": "https://github.com/alibaba/MNN.git",
+    "version": "3.6.2",
+    "revision": "7e3c6fb5225d3ccf22807ee641332669df34650d"
+  },
+  "opencv": {
+    "repository": "https://github.com/opencv/opencv.git",
+    "version": "4.6.0",
+    "revision": "b0dc474160e389b9c9045da5db49d03ae17c6a6b"
+  },
+  "onnxruntime": {
+    "repository": "https://github.com/microsoft/onnxruntime.git",
+    "version": "1.26.0",
+    "revision": "8c546c37b43caaca1fa25db430dab94b901cf277"
+  }
+}

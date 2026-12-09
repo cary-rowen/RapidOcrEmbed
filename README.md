@@ -293,20 +293,15 @@ typedef struct __ocr_param {
 ### Build from Source
 
 ```bash
-# 1. Extract static deps
+# Windows x64, Visual Studio 2022 C++ / v143
 cd RapidOcrEmbed
-7z x "压缩包解压后到当前目录/onnxruntime-static.rar" -o.
-7z x "压缩包解压后到当前目录/opencv-static.rar" -o.
-
-# 2. (Optional) Generate embedded model headers
-python "模型转二进制/embed_models.py"
-
-# 3. Build all variants
-python build.py
-# → output/RapidOcrOnnx_{tiny,small,medium}.{dll,lib}
+python -m pip install PyYAML==6.0.3 cmake==3.31.10
+python build_dependencies.py --jobs 2
+python download_models.py small
+python build.py small --quant none --dll-only
 ```
 
-CMake options: `OCR_OUTPUT` (BIN/CLIB/JNI), `OCR_ONNX` (CPU/CUDA), `OCR_EMBEDDED_MODELS` (ON/OFF), `OCR_BUILD_CRT` (True/False), `OCR_BENCHMARK` (ON/OFF).
+See [CI_BUILD.md](CI_BUILD.md) for source pins, build scope and verification. Replace `small` with `medium` for the other DLL.
 
 ### Python Example
 
@@ -618,20 +613,15 @@ typedef struct __ocr_param {
 ### 从源码编译
 
 ```bash
-# 1. 解压静态依赖
+# Windows x64，需要 Visual Studio 2022 C++ / v143
 cd RapidOcrEmbed
-7z x "压缩包解压后到当前目录/onnxruntime-static.rar" -o.
-7z x "压缩包解压后到当前目录/opencv-static.rar" -o.
-
-# 2.（可选）生成内嵌模型头文件
-python "模型转二进制/embed_models.py"
-
-# 3. 编译三个版本
-python build.py
-# → output/RapidOcrOnnx_{tiny,small,medium}.{dll,lib}
+python -m pip install PyYAML==6.0.3 cmake==3.31.10
+python build_dependencies.py --jobs 2
+python download_models.py small
+python build.py small --quant none --dll-only
 ```
 
-CMake 选项：`OCR_OUTPUT` (BIN/CLIB/JNI)、`OCR_ONNX` (CPU/CUDA)、`OCR_EMBEDDED_MODELS` (ON/OFF)、`OCR_BUILD_CRT` (True/False)、`OCR_BENCHMARK` (ON/OFF)。
+固定版本、源码构建范围与验证步骤见 [CI_BUILD.md](CI_BUILD.md)。将 `small` 改为 `medium` 即可构建另一档 DLL。
 
 ### Python 示例
 
@@ -807,6 +797,8 @@ RapidOcrEmbed/
 为减少仓库上传体积，大型依赖以压缩包形式存储。
 
 ### RapidOcrEmbed 静态依赖
+
+以下为历史预编译包；当前 DLL 源码构建及 CI 不再使用。请按 [CI_BUILD.md](CI_BUILD.md) 编译依赖。
 
 | 压缩包 | 解压目标 | 说明 |
 |--------|----------|------|

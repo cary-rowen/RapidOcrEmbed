@@ -52,8 +52,6 @@ void TableNet::initModel(const std::string &pathStr) {
 #ifdef __EMBEDDED_MODELS__
 void TableNet::initModel(const unsigned char* modelData, size_t modelSize) {
     // 从嵌入内存加载 ONNX 模型
-    // ⚠️ 依赖: OnnxRuntimeConfig.cmake 中必须排除 flatbuffers.lib
-    //   否则 MNN 的 flatbuffers 会覆盖 ORT 的, 导致模型验证失败
     if (!modelData || !modelSize) {
         throw std::invalid_argument("Empty table model");
     }

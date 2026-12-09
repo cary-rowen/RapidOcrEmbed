@@ -91,7 +91,7 @@ std::vector<float> substractMeanNormalize(cv::Mat &src, const float *meanVals, c
 std::vector<int> getAngleIndexes(std::vector<Angle> &angles);
 
 #ifdef _WIN32
-#include <onnxruntime/core/session/onnxruntime_cxx_api.h>
+#include <onnxruntime_cxx_api.h>
 std::vector<Ort::AllocatedStringPtr> getInputNames(Ort::Session *session);
 std::vector<Ort::AllocatedStringPtr> getOutputNames(Ort::Session *session);
 #endif

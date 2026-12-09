@@ -52,36 +52,12 @@ TABLE_MODEL = "SLANet_plus_onnx/SLANet_plus.onnx"
 TABLE_CONFIG = "SLANet_plus_onnx/SLANet_plus.yml"
 TABLE_KEYS_FILE = "slanet_keys.txt"
 
-# MNN转换器路径 (可通过环境变量 MNN_CONVERTER 指定)
-MNN_CONVERTER = os.environ.get("MNN_CONVERTER", "mnnconvert")
+DEPS_DIR = os.path.abspath(os.environ.get(
+    "OCR_DEPS_DIR", os.path.join(os.path.dirname(__file__), "..", "build", "source-deps", "install")))
+MNN_CONVERTER = os.path.join(DEPS_DIR, "mnn", "bin", "MNNConvert.exe")
 
 def find_mnn_converter():
-    """查找mnnconvert工具"""
-    # 1. 环境变量
-    if MNN_CONVERTER == "python_mnn":
-        import MNN.tools.mnnconvert
-        return "python_mnn"
-    if os.path.isfile(MNN_CONVERTER):
-        return MNN_CONVERTER
-    # 2. MNN_lib 目录
-    mnn_lib_exe = os.path.join(os.path.dirname(os.path.abspath(__file__)), "MNN_lib", "mnnconvert.exe")
-    if os.path.isfile(mnn_lib_exe):
-        return mnn_lib_exe
-    # 3. PATH中查找
-    for dir_path in os.environ.get("PATH", "").split(os.pathsep):
-        exe = os.path.join(dir_path, "mnnconvert.exe")
-        if os.path.isfile(exe):
-            return exe
-        exe = os.path.join(dir_path, "mnnconvert")
-        if os.path.isfile(exe):
-            return exe
-    # 4. Python MNN包 (pip install mnn)
-    try:
-        import MNN.tools.mnnconvert
-        return "python_mnn"
-    except ImportError:
-        pass
-    return None
+    return MNN_CONVERTER if os.path.isfile(MNN_CONVERTER) else None
 
 
 def model_to_header(input_path, output_path, key):
@@ -148,9 +124,6 @@ def convert_to_mnn(onnx_path, converter_path, quant="none"):
     mnn_path = os.path.splitext(onnx_path)[0] + suffix.get(quant, "") + '.mnn'
     if not os.path.isfile(onnx_path):
         raise FileNotFoundError(onnx_path)
-    if os.path.exists(mnn_path) and os.path.getmtime(mnn_path) >= os.path.getmtime(onnx_path):
-        print(f'  MNN cache hit: {os.path.basename(mnn_path)}')
-        return mnn_path
     
     quant_label = {"none": "FP32", "fp16": "FP16", "int8": "INT8w"}.get(quant, quant)
     print(f'  Converting {os.path.basename(onnx_path)} -> MNN ({quant_label})...')
@@ -161,9 +134,7 @@ def convert_to_mnn(onnx_path, converter_path, quant="none"):
         tmp_mnn = os.path.splitext(tmp_onnx)[0] + '.mnn'
         shutil.copy2(onnx_path, tmp_onnx)
 
-        # The Windows CLI crashes in post-conversion UUID logging; use the conversion API directly.
-        cmd = ([sys.executable, "-c", "import sys; from MNN.tools.mnnconvert import convert; convert(sys.argv)"]
-               if converter_path == "python_mnn" else [converter_path])
+        cmd = [converter_path]
         cmd.extend(["-f", "ONNX", "--modelFile", tmp_onnx,
                     "--MNNModel", tmp_mnn, "--bizCode", "biz"])
         if quant == "fp16":
@@ -231,7 +202,7 @@ def generate_embedded_models(version, models_dir, output_dir, quant="none"):
     # 查找MNN转换器
     converter_path = find_mnn_converter()
     if not converter_path:
-        print("ERROR: mnnconvert not found! Set MNN_CONVERTER env var or add to PATH.")
+        print("ERROR: MNNConvert not found! Run build_dependencies.py first.")
         sys.exit(1)
     print(f'Using MNN converter: {converter_path}')
     
@@ -333,10 +304,9 @@ def build_version(version, base_dir, models_dir, quant="none", dll_only=False):
     # 编译参数
     BUILD_TYPE = "Release"
     BUILD_OUTPUT = "CLIB"
-    MT_ENABLED = "True"
     ONNX_TYPE = "CPU"
     EMBEDDED_MODELS = "ON"
-    BUILD_CMAKE_T = os.environ.get("CMAKE_GENERATOR_TOOLSET", "v142")
+    BUILD_CMAKE_T = "v143"
     BUILD_CMAKE_A = "x64"
     dll_name = f"RapidOcrOnnx_{version}" if dll_only else "RapidOcrOnnxStatic"
     
@@ -347,7 +317,7 @@ def build_version(version, base_dir, models_dir, quant="none", dll_only=False):
     generate_embedded_models(version, models_dir, output_dir, quant)
     
     # 创建编译目录
-    build_dir = os.path.join(base_dir, f"win-{BUILD_OUTPUT}-{ONNX_TYPE}-{BUILD_CMAKE_A}-{version}")
+    build_dir = os.path.join(base_dir, f"win-{BUILD_OUTPUT}-{ONNX_TYPE}-{BUILD_CMAKE_A}-{version}-source")
     os.makedirs(build_dir, exist_ok=True)
 
     # 清理失效的 CMake 缓存
@@ -383,7 +353,7 @@ def build_version(version, base_dir, models_dir, quant="none", dll_only=False):
         f"-DCMAKE_INSTALL_PREFIX=install",
         f"-DCMAKE_BUILD_TYPE={BUILD_TYPE}",
         f"-DOCR_OUTPUT={BUILD_OUTPUT}",
-        f"-DOCR_BUILD_CRT={MT_ENABLED}",
+        f"-DOCR_DEPS_DIR={DEPS_DIR}",
         f"-DOCR_ONNX={ONNX_TYPE}",
         f"-DOCR_EMBEDDED_MODELS={EMBEDDED_MODELS}",
         f"-DOCR_DLL_NAME={dll_name}",
@@ -553,11 +523,8 @@ def main():
 
     converter = find_mnn_converter()
     if not converter:
-        print("警告: 未找到mnnconvert工具!")
-        print("可选方案:")
-        print("  1. pip install mnn")
-        print("  2. 设置环境变量 MNN_CONVERTER 指向mnnconvert.exe")
-        print("  3. 将mnnconvert.exe添加到PATH")
+        print("错误: 未找到源码构建的 MNNConvert.exe，请先运行 build_dependencies.py")
+        return 1
     else:
         print(f"MNN转换器: {converter}")
 

@@ -9,9 +9,39 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build
 import download_models
+import build_dependencies
 
 
 class BuildTests(unittest.TestCase):
+    def test_changed_converter_does_not_reuse_old_model(self):
+        with tempfile.TemporaryDirectory() as directory:
+            model = Path(directory) / "model.onnx"
+            model.write_bytes(b"onnx")
+            model.with_suffix(".mnn").write_bytes(b"previous converter output")
+            with patch.object(build.subprocess, "run", side_effect=RuntimeError("new converter failed")):
+                with self.assertRaises(RuntimeError):
+                    build.convert_to_mnn(str(model), "converter")
+
+    def test_incomplete_dependencies_cannot_leave_success_manifest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = Path(directory) / "install" / "build-manifest.json"
+            manifest.parent.mkdir()
+            manifest.write_text("old successful build")
+            with patch.object(sys, "argv", ["build_dependencies.py", "--work-dir", directory]), \
+                 patch.object(build_dependencies, "build", side_effect=RuntimeError("compile failed")):
+                with self.assertRaises(RuntimeError):
+                    build_dependencies.main()
+            self.assertFalse(manifest.exists())
+
+    def test_wrong_source_revision_stops_before_submodules(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = {"repository": "https://example.invalid/repo", "revision": "a" * 40}
+            with patch.object(build_dependencies, "run") as run, \
+                 patch.object(build_dependencies.subprocess, "check_output", return_value="b" * 40):
+                with self.assertRaises(RuntimeError):
+                    build_dependencies.checkout(source, Path(directory))
+            self.assertFalse(any("submodule" in call.args for call in run.call_args_list))
+
     def test_converter_failure_never_embeds_onnx_or_partial_output(self):
         with tempfile.TemporaryDirectory() as directory:
             model = Path(directory) / "model.onnx"
