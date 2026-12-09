@@ -3,6 +3,7 @@
 #include "OcrUtils.h"
 #include "TbpuLayout.h"
 #include <stdarg.h> //windows&linux
+#include <stdexcept>
 
 #ifdef __EMBEDDED_MODELS__
 #include "models/embedded_models.h"
@@ -109,6 +110,7 @@ bool OcrLite::initTableModel() {
 TableDetectResult OcrLite::detectTable(const cv::Mat &mat, int padding, int maxSideLen,
                                        float boxScoreThresh, float boxThresh, float unClipRatio,
                                        bool doAngle) {
+    if (!isTableModelLoaded()) throw std::logic_error("Table model has not been initialized");
     TableDetectResult result;
     result.detectTime = 0;
 

@@ -294,6 +294,7 @@ TableResult TableNet::decodeOutput(std::vector<Ort::Value> &outputs,
 }
 
 TableResult TableNet::recognize(const cv::Mat &src, int pad, int maxSideLen) {
+    if (!session) throw std::logic_error("Table model has not been initialized");
     int srcWidth = src.cols;
     int srcHeight = src.rows;
 

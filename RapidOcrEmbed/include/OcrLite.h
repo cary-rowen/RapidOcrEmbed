@@ -36,6 +36,8 @@ public:
 
     bool initTableModel(const std::string &tableModelPath, const std::string &tableDictPath);
 
+    bool isTableModelLoaded() const { return tableNet.isInitialized(); }
+
 #ifdef __EMBEDDED_MODELS__
     bool initTableModel();
 #endif
