@@ -13,6 +13,21 @@ import build_dependencies
 
 
 class BuildTests(unittest.TestCase):
+    def test_ort_patch_survives_windows_checkout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "--quiet", directory], check=True)
+            git = ["git", "-C", directory, "-c", "core.autocrlf=true"]
+            for name in (".gitattributes", build_dependencies.ORT_PATCH.name):
+                (root / name).write_bytes((build_dependencies.ORT_PATCH.parent / name).read_bytes())
+            subprocess.run([*git, "add", "."], check=True, capture_output=True)
+            copied_patch = root / build_dependencies.ORT_PATCH.name
+            copied_patch.unlink()
+            subprocess.run([*git, "checkout-index", "--all"], check=True)
+            self.assertNotIn(b"\r\n", copied_patch.read_bytes())
+            subprocess.run([*git, "apply", "--numstat", str(copied_patch)],
+                           check=True, stdout=subprocess.DEVNULL)
+
     def test_changed_converter_does_not_reuse_old_model(self):
         with tempfile.TemporaryDirectory() as directory:
             model = Path(directory) / "model.onnx"
