@@ -12,7 +12,7 @@ static void require(bool condition, const char* message) {
 
 struct CrnnNetTest {
     static TextLine decode(CrnnNet& net, const std::vector<float>& values, size_t rows, size_t columns) {
-        return net.scoreToTextLine(values, rows, columns);
+        return net.scoreToTextLine(values.data(), rows, columns);
     }
 
     static void checkCtc() {
@@ -28,6 +28,8 @@ struct CrnnNetTest {
         require(tie.text == "A" && tie.charScores == std::vector<float>{0.8f}, "Ties must select the first class");
         const auto blank = decode(net, {1.0f, 1.0f, 0.0f, 0.0f}, 1, 4);
         require(blank.text.empty() && blank.charScores.empty(), "Blank tie must not emit a character");
+        require(decode(net, {}, 0, 4).text.empty(), "An empty sequence must produce no text");
+        require(decode(net, {1.0f}, 1, 0).text.empty(), "An empty class axis must produce no text");
     }
 
     static void checkModel(const char* modelPath, const char* dictionaryPath) {

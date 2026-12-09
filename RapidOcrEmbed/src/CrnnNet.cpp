@@ -1,7 +1,6 @@
 #include "CrnnNet.h"
 #include "OcrUtils.h"
 #include <fstream>
-#include <numeric>
 #include <cstring>
 #include <windows.h>
 
@@ -89,24 +88,19 @@ void CrnnNet::initModel(const unsigned char* modelData, size_t modelSize,
 }
 #endif
 
-template<class ForwardIterator>
-inline static size_t argmax(ForwardIterator first, ForwardIterator last) {
-    return std::distance(first, std::max_element(first, last));
-}
-
-TextLine CrnnNet::scoreToTextLine(const std::vector<float> &outputData, size_t h, size_t w) {
+TextLine CrnnNet::scoreToTextLine(const float* outputData, size_t h, size_t w) {
+    if (!outputData || h == 0 || w == 0) return {};
     auto keySize = keys.size();
     std::string strRes;
     std::vector<float> scores;
     size_t lastIndex = 0;
-    size_t maxIndex;
-    float maxValue;
 
     for (size_t i = 0; i < h; i++) {
         size_t start = i * w;
         size_t stop = (i + 1) * w;
-        maxIndex = int(argmax(outputData.data() + start, outputData.data() + stop));
-        maxValue = float(*std::max_element(outputData.data() + start, outputData.data() + stop));
+        const float* best = std::max_element(outputData + start, outputData + stop);
+        const size_t maxIndex = best - (outputData + start);
+        const float maxValue = *best;
 
         if (maxIndex > 0 && maxIndex < keySize && (!(i > 0 && maxIndex == lastIndex))) {
             scores.emplace_back(maxValue);
@@ -138,11 +132,8 @@ TextLine CrnnNet::getTextLine(const cv::Mat &src) {
     // Get output tensor
     MNN::Tensor *output = net->getSessionOutput(session, nullptr);
     std::vector<int> outputShape = output->shape();
-    int64_t outputCount = std::accumulate(outputShape.begin(), outputShape.end(), (int64_t)1,
-                                          std::multiplies<int64_t>());
-
-    std::vector<float> outputData(output->host<float>(), output->host<float>() + outputCount);
-    return scoreToTextLine(outputData, outputShape[1], outputShape[2]);
+    // Decode before the next inference can overwrite this session-owned buffer.
+    return scoreToTextLine(output->host<float>(), outputShape[1], outputShape[2]);
 }
 
 std::vector<TextLine> CrnnNet::getTextLines(std::vector<cv::Mat> &partImg, const char *path, const char *imgName) {
