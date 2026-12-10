@@ -1,8 +1,9 @@
 """Recognize an image with the Windows x64 DLL; no third-party Python packages."""
+
 import argparse
 import ctypes as c
-from pathlib import Path
 import sys
+from pathlib import Path
 
 
 def recognize(dll_path, image_path, threads=2):

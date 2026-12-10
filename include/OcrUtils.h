@@ -6,30 +6,25 @@
 #include <numeric>
 #include <sys/stat.h>
 
-template<typename T, typename... Ts>
-static std::unique_ptr<T> makeUnique(Ts &&... params) {
+template <typename T, typename... Ts> static std::unique_ptr<T> makeUnique(Ts &&...params) {
     return std::unique_ptr<T>(new T(std::forward<Ts>(params)...));
 }
 
-template<typename T>
-static double getMean(std::vector<T> &input) {
+template <typename T> static double getMean(std::vector<T> &input) {
     auto sum = accumulate(input.begin(), input.end(), 0.0);
     return sum / input.size();
 }
 
-template<typename T>
-static double getStdev(std::vector<T> &input, double mean) {
-    if (input.size() <= 1) return 0;
+template <typename T> static double getStdev(std::vector<T> &input, double mean) {
+    if (input.size() <= 1)
+        return 0;
     double accum = 0.0;
-    for_each(input.begin(), input.end(), [&](const double d) {
-        accum += (d - mean) * (d - mean);
-    });
+    for_each(input.begin(), input.end(), [&](const double d) { accum += (d - mean) * (d - mean); });
     double stdev = sqrt(accum / (input.size() - 1));
     return stdev;
 }
 
-template<class T>
-inline T clamp(T x, T min, T max) {
+template <class T> inline T clamp(T x, T min, T max) {
     if (x > max)
         return max;
     if (x < min)
@@ -86,7 +81,8 @@ float boxScoreFast(const std::vector<cv::Point2f> &boxes, const cv::Mat &pred);
 
 cv::RotatedRect unClip(std::vector<cv::Point2f> box, float unClipRatio);
 
-std::vector<float> substractMeanNormalize(cv::Mat &src, const float *meanVals, const float *normVals);
+std::vector<float> substractMeanNormalize(cv::Mat &src, const float *meanVals,
+                                          const float *normVals);
 
 std::vector<int> getAngleIndexes(std::vector<Angle> &angles);
 

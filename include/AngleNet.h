@@ -7,7 +7,7 @@
 #include <opencv2/opencv.hpp>
 
 class AngleNet {
-public:
+  public:
     ~AngleNet();
 
     void setNumThread(int numOfThread);
@@ -17,17 +17,16 @@ public:
     void initModel(const std::string &pathStr);
 
 #ifdef __EMBEDDED_MODELS__
-    void initModel(const unsigned char* modelData, size_t modelSize);
+    void initModel(const unsigned char *modelData, size_t modelSize);
 #endif
 
     Angle getAngle(cv::Mat &src);
 
-private:
+  private:
     MNN::Interpreter *net = nullptr;
     MNN::Session *session = nullptr;
     MNN::ScheduleConfig config;
     int numThread = 4;
 };
-
 
 #endif //__OCR_ANGLENET_H__

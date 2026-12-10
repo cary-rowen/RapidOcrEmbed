@@ -35,7 +35,7 @@ void AngleNet::initModel(const std::string &pathStr) {
 }
 
 #ifdef __EMBEDDED_MODELS__
-void AngleNet::initModel(const unsigned char* modelData, size_t modelSize) {
+void AngleNet::initModel(const unsigned char *modelData, size_t modelSize) {
     printf("AngleNet: Loading embedded model, size=%zu bytes\n", modelSize);
     net = MNN::Interpreter::createFromBuffer(modelData, modelSize);
     if (!net) {
@@ -79,7 +79,8 @@ Angle AngleNet::getAngle(cv::Mat &src) {
     net->resizeSession(session);
 
     // Copy data to input tensor
-    ::memcpy(input->host<float>(), inputTensorValues.data(), inputTensorValues.size() * sizeof(float));
+    ::memcpy(input->host<float>(), inputTensorValues.data(),
+             inputTensorValues.size() * sizeof(float));
 
     // Run inference
     net->runSession(session);

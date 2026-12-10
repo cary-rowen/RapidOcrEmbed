@@ -1,31 +1,46 @@
-# DLL 源码构建与发布
+# Building and releasing the DLLs
 
-构建目标为 Windows x64、CPU、FP32、静态 CRT `/MT` 的 small / medium DLL。
-使用 Visual Studio 2022 / v143、Windows SDK、Git、Python 3.11 x64 和 CMake 3.31.10。
+English · [简体中文](build.zh-CN.md)
 
-## 依赖与模型
+The supported build is Windows x64, CPU, FP32, Release configuration, with the
+static C runtime (`/MT`). Install Visual Studio 2022 with v143 C++ tools and the
+Windows SDK, Git, and 64-bit Python 3.11 or later. Build-tool versions are pinned
+in `requirements-build.txt` (CMake 3.31.10 and PyYAML 6.0.3).
 
-`scripts/dependencies.json` 固定 MNN 3.6.2、
-ONNX Runtime 1.26.0 和 OpenCV 4.6.0 的源码提交。MNNConvert 与 MNN 运行库
-来自同一提交；ORT 的 Protobuf、FlatBuffers 等依赖和代码生成器也从源码构建。
-OpenCV 编译 core、imgproc、imgcodecs 和所需图像编解码库，关闭 IPP、FFmpeg 等
-预编译后端。模型不做 FP16/INT8 量化。
+## Sources and models
 
-MNN 的私有 FlatBuffers 符号使用独立命名空间，DLL 无需 `/FORCE:MULTIPLE`。
-`cmake/onnxruntime-install.patch` 修正 ORT
-静态依赖包的安装；补丁不改推理代码。
+[`scripts/dependencies.json`](https://github.com/cary-rowen/RapidOcrEmbed/blob/main/scripts/dependencies.json)
+pins full source commit hashes for MNN 3.6.2, ONNX Runtime 1.26.0 and OpenCV 4.6.0.
+MNNConvert comes from the same commit as MNN. ONNX Runtime's required libraries
+and code generators, including Protobuf and FlatBuffers, are also built from
+source. OpenCV includes `core`, `imgproc`, `imgcodecs` and the required image
+codecs; IPP, FFmpeg and GPU backends are disabled.
 
-`download_models.py` 从固定提交下载官方预训练 ONNX 权重和字典配置，保存到 `models/`。
-`build.py` 使用源码构建的 MNNConvert 转换 OCR 模型，表格模型保持 ONNX 格式，
-随后在 `build/windows-x64-<variant>/generated/models/` 生成各版本独立的内嵌头文件。
-发布的 DLL 不依赖外部模型文件。
+The source build covers the libraries linked into the DLL and the model
+converter. It uses installed Windows tools, the SDK, Python and CMake; it does
+not rebuild the operating system or compiler toolchain.
 
-## 本地复现
+MNN's private FlatBuffers symbols use a separate namespace, so the DLL does not
+need `/FORCE:MULTIPLE`.
+[`cmake/onnxruntime-install.patch`](https://github.com/cary-rowen/RapidOcrEmbed/blob/main/cmake/onnxruntime-install.patch)
+corrects installation of the ONNX Runtime static package and its dependencies;
+it does not change inference code.
 
-在仓库根目录运行：
+[`scripts/download_models.py`](https://github.com/cary-rowen/RapidOcrEmbed/blob/main/scripts/download_models.py)
+downloads official pretrained ONNX weights and dictionary configurations from
+pinned Hugging Face revisions. Models are not trained or quantized by this
+project. `scripts/build.py` converts the OCR models with MNNConvert and retains
+the table model in ONNX format. It embeds the FP32 weights and dictionaries in
+the DLL; release users need no external model files.
+
+## Local build
+
+Run these commands from a checkout of the
+[repository](https://github.com/cary-rowen/RapidOcrEmbed), not from an extracted
+release package:
 
 ```powershell
-python -m pip install PyYAML==6.0.3 cmake==3.31.10
+python -m pip install -r requirements-build.txt
 $env:PYTHONUTF8 = '1'
 python scripts/build_dependencies.py --jobs 2
 python scripts/download_models.py small
@@ -36,31 +51,68 @@ python tests/ocr_regression.py dist/small/RapidOcrOnnx_small.dll small
 python examples/ocr.py --dll dist/small/RapidOcrOnnx_small.dll tests/fixtures/mixed-text.jpg
 ```
 
-将下载、构建和验证命令中的 `small` 替换成 `medium` 即可构建另一档。
-依赖目录默认为 `build/source-deps/install`；如果为 `build_dependencies.py`
-指定了 `--work-dir`，将环境变量 `OCR_DEPS_DIR` 设为对应的 `install` 目录。
-模型转换每次重新执行，避免沿用旧转换器的输出。
-依赖工作目录中的源码由脚本管理；每次构建会恢复固定提交，再应用当前补丁。
+Replace `small` with `medium` in the download, build and validation commands to
+build the other variant. Use sequential builds in one checkout: generated C++
+headers are separate, but `models/` contains shared downloads, conversion outputs
+and dictionaries. CI uses a separate checkout for each variant.
 
-DLL 编译目录为 `build/windows-x64-small` 或 `build/windows-x64-medium`。
-大型模型头文件消耗较多编译内存，medium 使用串行构建。`third_party/img2table`
-由根目录的 CMake 项目直接编入 DLL，两种表格模式均由 DLL 回归测试覆盖。
+Dependencies are installed under `build/source-deps/install`. To use another
+location, pass `--work-dir` to `build_dependencies.py` and set `OCR_DEPS_DIR` to
+that directory's `install` subdirectory before running `build.py`.
 
-## CI 与 Release
+The dependency work directory is managed by the build script. Each run restores
+the pinned source commits and applies the current patch, discarding tracked
+source edits in that directory. CMake is configured with `--fresh` to discard
+cached settings and package locations while retaining build outputs. Model
+conversion runs again on each DLL build. A failed dependency build does not
+leave a success manifest.
 
-[GitHub Actions](https://github.com/cary-rowen/RapidOcrEmbed/actions/workflows/dll.yml)
-先从源码构建依赖，再交给独立的 small/medium 任务使用。流水线验证导出及导入库、
-实际 OCR/表格推理、CTC 解码、资源生命周期、失败恢复和包内 Python 示例。
-CI 还检查 DLL 不依赖外部 MNN、ORT、OpenCV 或动态 VC CRT DLL，并记录识别输出。
+The DLL build directories are `build/windows-x64-small` and
+`build/windows-x64-medium`; generated model headers are under each directory's
+`generated/models/`. Outputs are `dist/<variant>/RapidOcrOnnx_<variant>.dll` and
+`.lib`. Large model headers require substantial compiler memory. The medium DLL
+build uses one compilation job. `third_party/img2table` is compiled directly
+into the DLL by the root CMake project.
 
-ZIP 包含 DLL、导入库、C API 头文件、`ocr.py`、构建说明、许可证、NOTICE、
-`SHA256SUMS.txt` 和 `build-manifest.json`。清单记录源码提交、CMake 配置和
-ORT 安装补丁的 SHA256；ORT 传递依赖版本见包内 `LICENSES/onnxruntime-dependencies.txt`。
-包内同时保留 ONNX Runtime 的第三方声明和 OpenCV 安装的编解码库许可文本。
+## CI and release packages
 
-全部检查通过后上传 ZIP。`v*` 标签触发 Release，已有 Release 不会被覆盖。
-解压 Release 后，可在包目录运行 `python ocr.py --dll RapidOcrOnnx_small.dll image.jpg`；
-medium 包使用 `RapidOcrOnnx_medium.dll`。示例需要 64 位 Python，不需要额外的 Python 包。
+The [workflow](https://github.com/cary-rowen/RapidOcrEmbed/actions/workflows/dll.yml)
+first runs formatting and lint checks, then builds the dependencies on Windows.
+Independent small and medium jobs reuse that dependency artifact. Each job
+checks the public exports, import library, C consumer, Python example, actual
+OCR and table inference, CTC decoding, resource lifetimes and recovery after
+failed calls. An import check rejects separate MNN, ONNX Runtime, OpenCV or
+dynamic Visual C++ runtime dependencies. Windows system DLLs remain required.
 
-对比不同构建的识别输出可运行 `python tests/snapshot_dll.py <DLL> <JSON>`。
-快照不含耗时；更换编译器或推理库可能影响浮点末位，现有用例并非完整准确率评测。
+Validated ZIP artifacts contain:
+
+- The DLL, import library, `OcrLiteCApi.h` and `ocr.py`.
+- English and Chinese build guides, the project license and attribution notices.
+- `SHA256SUMS.txt`, containing the DLL's SHA-256 checksum.
+- `build-manifest.json`, recording dependency source commits, CMake version,
+  configure commands and the ONNX Runtime patch checksum.
+- The applied patch, dependency license texts and ONNX Runtime's third-party
+  notices. `LICENSES/onnxruntime-dependencies.txt` records its dependency sources.
+
+Pushing a `v*` tag creates a GitHub Release only after both variants pass.
+Manual workflow runs produce artifacts without publishing a release. An existing
+release is not overwritten. To use an extracted package, run:
+
+```powershell
+python ocr.py --dll RapidOcrOnnx_small.dll image.jpg
+```
+
+Use `RapidOcrOnnx_medium.dll` for the medium package. The example requires
+64-bit Python and no additional Python packages.
+
+## Comparing recognition results
+
+```powershell
+python tests/snapshot_dll.py path/to/library.dll build/snapshot.json
+```
+
+Run each DLL in a separate process and compare the JSON outputs. Snapshots omit
+timing fields. CI uploads snapshots for both variants but does not automatically
+compare them against a previous build. Changes to compilers or inference
+libraries can affect the final digits of floating-point scores. The fixtures
+provide regression coverage, not a comprehensive accuracy benchmark.

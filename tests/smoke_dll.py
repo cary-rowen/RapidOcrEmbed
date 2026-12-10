@@ -1,25 +1,32 @@
 """Load a freshly built DLL and exercise its embedded OCR/table models."""
+
 import ctypes as c
-from pathlib import Path
 import re
 import sys
+from pathlib import Path
 
 
 class OcrParam(c.Structure):
-    _fields_ = [("padding", c.c_int), ("maxSideLen", c.c_int),
-                ("boxScoreThresh", c.c_float), ("boxThresh", c.c_float),
-                ("unClipRatio", c.c_float), ("doAngle", c.c_int)]
+    _fields_ = [
+        ("padding", c.c_int),
+        ("maxSideLen", c.c_int),
+        ("boxScoreThresh", c.c_float),
+        ("boxThresh", c.c_float),
+        ("unClipRatio", c.c_float),
+        ("doAngle", c.c_int),
+    ]
 
 
 def main():
     root = Path(__file__).resolve().parents[1]
     dll_path = Path(sys.argv[1]).resolve()
     if len(sys.argv) > 2:
-        assert dll_path.name.encode("ascii") + b"\0" in Path(sys.argv[2]).read_bytes(), \
+        assert dll_path.name.encode("ascii") + b"\0" in Path(sys.argv[2]).read_bytes(), (
             "Import library does not reference the packaged DLL filename"
+        )
     dll = c.CDLL(str(dll_path))
     header = (root / "include" / "OcrLiteCApi.h").read_text(encoding="utf-8")
-    exports = set(re.findall(r"\b(Ocr\w+)\s*\(", header))
+    exports = set(re.findall(r"_QM_OCR_API\s+\w+\s+(Ocr\w+)\s*\(", header))
     for name in exports:
         getattr(dll, name)
 
@@ -77,12 +84,16 @@ def main():
         assert length > 1, "OCR returned no text"
         text = c.create_string_buffer(length + 1)
         assert dll.OcrGetResult(handle, text, len(text)) > 0
-        assert "你好" in text.value.decode("utf-8"), "Expected Chinese fixture text was not recognized"
+        assert "你好" in text.value.decode("utf-8"), (
+            "Expected Chinese fixture text was not recognized"
+        )
         print(f"OCR result: {text.value.decode('utf-8')}")
         check_allocated("OcrGetResultMem", text.value)
 
         data = (root / "tests" / "fixtures" / "table-form.jpg").read_bytes()
-        assert dll.OcrDetectTableMem(handle, data, len(data), c.byref(param)), "Table inference failed"
+        assert dll.OcrDetectTableMem(handle, data, len(data), c.byref(param)), (
+            "Table inference failed"
+        )
         length = dll.OcrGetTableLen(handle)
         assert length > 1, "Table inference returned no HTML"
         html = c.create_string_buffer(length + 1)

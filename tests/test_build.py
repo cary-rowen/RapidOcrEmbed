@@ -1,15 +1,18 @@
 """Regression checks for build failures that must fail CI."""
-from pathlib import Path
+
+import io
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import build
-import download_models
 import build_dependencies
+import download_models
 
 
 class BuildTests(unittest.TestCase):
@@ -18,8 +21,12 @@ class BuildTests(unittest.TestCase):
             manifest = Path(directory) / "install" / "build-manifest.json"
             manifest.parent.mkdir()
             manifest.write_text("old successful build")
-            with patch.object(sys, "argv", ["build_dependencies.py", "--work-dir", directory]), \
-                 patch.object(build_dependencies, "build", side_effect=RuntimeError("compile failed")):
+            with (
+                patch.object(sys, "argv", ["build_dependencies.py", "--work-dir", directory]),
+                patch.object(
+                    build_dependencies, "build", side_effect=RuntimeError("compile failed")
+                ),
+            ):
                 with self.assertRaises(RuntimeError):
                     build_dependencies.main()
             self.assertFalse(manifest.exists())
@@ -27,8 +34,10 @@ class BuildTests(unittest.TestCase):
     def test_checkout_rejects_unexpected_revision(self):
         with tempfile.TemporaryDirectory() as directory:
             source = {"repository": "https://example.invalid/repo", "revision": "a" * 40}
-            with patch.object(build_dependencies, "run"), \
-                 patch.object(build_dependencies.subprocess, "check_output", return_value="b" * 40):
+            with (
+                patch.object(build_dependencies, "run"),
+                patch.object(build_dependencies.subprocess, "check_output", return_value="b" * 40),
+            ):
                 with self.assertRaises(RuntimeError):
                     build_dependencies.checkout(source, Path(directory))
 
@@ -40,9 +49,24 @@ class BuildTests(unittest.TestCase):
             original = origin / "source.txt"
             original.write_text("upstream")
             subprocess.run(["git", "-C", str(origin), "add", "source.txt"], check=True)
-            subprocess.run(["git", "-C", str(origin), "-c", "user.name=Test", "-c",
-                            "user.email=test@example.invalid", "commit", "-qm", "upstream"], check=True)
-            revision = subprocess.check_output(["git", "-C", str(origin), "rev-parse", "HEAD"], text=True).strip()
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(origin),
+                    "-c",
+                    "user.name=Test",
+                    "-c",
+                    "user.email=test@example.invalid",
+                    "commit",
+                    "-qm",
+                    "upstream",
+                ],
+                check=True,
+            )
+            revision = subprocess.check_output(
+                ["git", "-C", str(origin), "rev-parse", "HEAD"], text=True
+            ).strip()
             source = {"repository": str(origin), "revision": revision}
             cache = Path(directory) / "cache"
             build_dependencies.checkout(source, cache)
@@ -55,13 +79,17 @@ class BuildTests(unittest.TestCase):
             Path(output).mkdir(parents=True, exist_ok=True)
             (Path(output) / "model_rec.h").write_text(version)
 
-        with tempfile.TemporaryDirectory() as directory, \
-             patch.object(build, "generate_embedded_models", side_effect=generate) as generation, \
-             patch.object(build.subprocess, "run") as configure:
-            configure.return_value.returncode = 1
-            build.build_version("small", directory, "models")
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(build, "generate_embedded_models", side_effect=generate) as generation,
+            patch.object(build.subprocess, "run") as configure,
+        ):
+            configure.side_effect = subprocess.CalledProcessError(1, "cmake")
+            with self.assertRaises(subprocess.CalledProcessError):
+                build.build_version("small", directory, "models")
             small_header = Path(generation.call_args.args[2]) / "model_rec.h"
-            build.build_version("medium", directory, "models")
+            with self.assertRaises(subprocess.CalledProcessError):
+                build.build_version("medium", directory, "models")
             self.assertEqual(small_header.read_text(), "small")
 
     def test_converter_failure_never_embeds_onnx_or_partial_output(self):
@@ -91,17 +119,32 @@ class BuildTests(unittest.TestCase):
                     build.convert_to_mnn(str(model), "converter")
 
     def test_failed_build_returns_nonzero(self):
-        for arguments, variant in (([], "small"), (["small"], "small"), (["medium"], "medium")):
-            with self.subTest(arguments=arguments), \
-                 patch.object(sys, "argv", ["build.py", *arguments]), \
-                 patch.object(build.os.path, "exists", return_value=True), \
-                 patch.object(build, "find_mnn_converter", return_value="converter"), \
-                 patch.object(build, "build_version", return_value=False) as compile_model:
-                self.assertEqual(build.main(), 1)
-                compile_model.assert_called_once()
-                self.assertEqual(compile_model.call_args.args[0], variant)
+        with (
+            patch.object(sys, "argv", ["build.py", "small"]),
+            patch.object(build, "generate_embedded_models"),
+            patch.object(
+                build.subprocess, "run", side_effect=subprocess.CalledProcessError(1, "cmake")
+            ),
+        ):
+            self.assertEqual(build.main(), 1)
 
-    def test_missing_models_do_not_delete_existing_headers(self):
+    def test_header_preserves_binary_bytes_and_dictionary_indices(self):
+        binary = bytes(range(256)) * 17 + b"\x00\xff"
+        cases = (
+            ("rec", binary, binary),
+            ("keys", "你\r\nA\r\n \r\n".encode(), "blank\n你\nA\n \n".encode()),
+        )
+        for key, data, expected in cases:
+            with self.subTest(key=key), tempfile.TemporaryDirectory() as directory:
+                source = Path(directory) / "input"
+                header = Path(directory) / "output.h"
+                source.write_bytes(data)
+                self.assertEqual(build.model_to_header(source, header, key), len(expected))
+                content = header.read_text(encoding="utf-8")
+                actual = bytes(int(value, 16) for value in re.findall(r"0x([0-9a-f]{2})", content))
+                self.assertEqual(actual, expected)
+
+    def test_missing_build_inputs_do_not_delete_existing_headers(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             headers = root / "headers"
@@ -111,14 +154,48 @@ class BuildTests(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 build.generate_embedded_models("small", root / "missing", headers)
             self.assertEqual(header.read_text(), "keep")
+            for relative in (
+                *build.MODEL_VERSIONS["small"].values(),
+                build.CLS_MODEL,
+                build.TABLE_MODEL,
+                build.TABLE_CONFIG,
+            ):
+                source = root / relative
+                source.parent.mkdir(parents=True, exist_ok=True)
+                source.write_bytes(b"input")
+            with patch.object(build, "MNN_CONVERTER", str(root / "missing-converter.exe")):
+                with self.assertRaises(FileNotFoundError):
+                    build.generate_embedded_models("small", root, headers)
+            self.assertEqual(header.read_text(), "keep")
 
     def test_failed_download_keeps_previous_model(self):
         with tempfile.TemporaryDirectory() as directory:
             model = Path(directory) / "model.onnx"
             model.write_bytes(b"previous model")
-            with patch.object(download_models, "urlretrieve", side_effect=OSError("offline")), \
-                 patch.object(download_models.time, "sleep"):
+            with (
+                patch.object(download_models, "urlopen", side_effect=OSError("offline")),
+                patch.object(download_models.time, "sleep"),
+            ):
                 with self.assertRaises(OSError):
+                    download_models.download("https://example.invalid/model", model)
+            self.assertEqual(model.read_bytes(), b"previous model")
+            self.assertFalse(model.with_suffix(".onnx.part").exists())
+
+    def test_download_rejects_truncated_response_before_replacing_model(self):
+        with tempfile.TemporaryDirectory() as directory:
+            model = Path(directory) / "model.onnx"
+            model.write_bytes(b"previous model")
+
+            def response(*args, **kwargs):
+                stream = io.BytesIO(b"partial")
+                stream.headers = {"Content-Length": "100"}
+                return stream
+
+            with (
+                patch.object(download_models, "urlopen", side_effect=response),
+                patch.object(download_models.time, "sleep"),
+            ):
+                with self.assertRaises(ValueError):
                     download_models.download("https://example.invalid/model", model)
             self.assertEqual(model.read_bytes(), b"previous model")
             self.assertFalse(model.with_suffix(".onnx.part").exists())

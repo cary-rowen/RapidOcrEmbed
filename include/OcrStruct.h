@@ -40,7 +40,7 @@ struct TextBlock {
     std::vector<float> charScores;
     double crnnTime;
     double blockTime;
-    std::string end = "\n";  // 排版算法写入的结尾分隔符
+    std::string end = "\n"; // 排版算法写入的结尾分隔符
 };
 
 struct OcrResult {

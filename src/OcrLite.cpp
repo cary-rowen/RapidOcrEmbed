@@ -42,13 +42,9 @@ void OcrLite::setGpuIndex(int gpuIndex) {
     crnnNet.setGpuIndex(gpuIndex);
 }
 
-void OcrLite::setLayoutStrategy(const std::string &strategy) {
-    layoutStrategy = strategy;
-}
+void OcrLite::setLayoutStrategy(const std::string &strategy) { layoutStrategy = strategy; }
 
-std::string OcrLite::getLayoutStrategy() const {
-    return layoutStrategy;
-}
+std::string OcrLite::getLayoutStrategy() const { return layoutStrategy; }
 
 bool OcrLite::initModels(const std::string &detPath, const std::string &clsPath,
                          const std::string &recPath, const std::string &keysPath) {
@@ -71,16 +67,15 @@ bool OcrLite::initModels() {
     Logger("=====Init Embedded Models (PP-OCRv6 with Classifier)=====\n");
     Logger("--- Init DbNet + AngleNet + CrnnNet (parallel) ---\n");
 
-    auto f1 = std::async(std::launch::async, [&]{
-        dbNet.initModel(det_model, det_model_size);
-    });
-    auto f2 = std::async(std::launch::async, [&]{
-        angleNet.initModel(cls_model, cls_model_size);
-    });
-    auto f3 = std::async(std::launch::async, [&]{
+    auto f1 = std::async(std::launch::async, [&] { dbNet.initModel(det_model, det_model_size); });
+    auto f2 =
+        std::async(std::launch::async, [&] { angleNet.initModel(cls_model, cls_model_size); });
+    auto f3 = std::async(std::launch::async, [&] {
         crnnNet.initModel(rec_model, rec_model_size, keys_data, keys_data_size);
     });
-    f1.get(); f2.get(); f3.get();
+    f1.get();
+    f2.get();
+    f3.get();
 
     Logger("Init Embedded Models Success!\n");
     return true;
@@ -110,15 +105,16 @@ bool OcrLite::initTableModel() {
 TableDetectResult OcrLite::detectTable(const cv::Mat &mat, int padding, int maxSideLen,
                                        float boxScoreThresh, float boxThresh, float unClipRatio,
                                        bool doAngle) {
-    if (!isTableModelLoaded()) throw std::logic_error("Table model has not been initialized");
+    if (!isTableModelLoaded())
+        throw std::logic_error("Table model has not been initialized");
     TableDetectResult result;
     result.detectTime = 0;
 
     double startTime = getCurrentTime();
 
     // First run OCR to get text blocks
-    OcrResult ocrResult = detect(mat, padding, maxSideLen,
-                                 boxScoreThresh, boxThresh, unClipRatio, doAngle);
+    OcrResult ocrResult =
+        detect(mat, padding, maxSideLen, boxScoreThresh, boxThresh, unClipRatio, doAngle);
 
     // Then run table structure recognition
     TableResult tableResult = tableNet.recognize(mat, padding, maxSideLen);
@@ -138,29 +134,34 @@ TableDetectResult OcrLite::detectTable(const cv::Mat &mat, int padding, int maxS
 }
 
 void OcrLite::Logger(const char *format, ...) {
-    if (!isOutputConsole) return;
-    char *buffer = (char *) malloc(8192);
+    if (!isOutputConsole)
+        return;
+    char *buffer = (char *)malloc(8192);
     va_list args;
     va_start(args, format);
     vsprintf_s(buffer, 8192, format, args);
     va_end(args);
-    if (isOutputConsole) printf("%s", buffer);
+    if (isOutputConsole)
+        printf("%s", buffer);
     free(buffer);
 }
 
 cv::Mat makePadding(cv::Mat &src, const int padding) {
-    if (padding <= 0) return src;
+    if (padding <= 0)
+        return src;
     cv::Scalar paddingScalar = {255, 255, 255};
     cv::Mat paddingSrc;
-    cv::copyMakeBorder(src, paddingSrc, padding, padding, padding, padding, cv::BORDER_ISOLATED, paddingScalar);
+    cv::copyMakeBorder(src, paddingSrc, padding, padding, padding, padding, cv::BORDER_ISOLATED,
+                       paddingScalar);
     return paddingSrc;
 }
 
-OcrResult OcrLite::detect(const char *path, const char *imgName,
-                          const int padding, const int maxSideLen,
-                          float boxScoreThresh, float boxThresh, float unClipRatio, bool doAngle) {
+OcrResult OcrLite::detect(const char *path, const char *imgName, const int padding,
+                          const int maxSideLen, float boxScoreThresh, float boxThresh,
+                          float unClipRatio, bool doAngle) {
     cv::Mat originSrc = readImageFile(path, imgName);
-    if (originSrc.empty()) return {};
+    if (originSrc.empty())
+        return {};
     int originMaxSide = (std::max)(originSrc.cols, originSrc.rows);
     int resize;
     if (maxSideLen <= 0 || maxSideLen > originMaxSide) {
@@ -173,14 +174,15 @@ OcrResult OcrLite::detect(const char *path, const char *imgName,
     cv::Mat paddingSrc = makePadding(originSrc, padding);
     ScaleParam scale = getScaleParam(paddingSrc, resize);
     OcrResult result;
-    result = detect(path, imgName, paddingSrc, paddingRect, scale,
-                    boxScoreThresh, boxThresh, unClipRatio, doAngle);
+    result = detect(path, imgName, paddingSrc, paddingRect, scale, boxScoreThresh, boxThresh,
+                    unClipRatio, doAngle);
     return result;
 }
 
-OcrResult OcrLite::detect(const cv::Mat &mat, int padding, int maxSideLen, float boxScoreThresh, float boxThresh,
-                          float unClipRatio, bool doAngle) {
-    if (mat.empty()) return {};
+OcrResult OcrLite::detect(const cv::Mat &mat, int padding, int maxSideLen, float boxScoreThresh,
+                          float boxThresh, float unClipRatio, bool doAngle) {
+    if (mat.empty())
+        return {};
     cv::Mat originSrc = mat;
     int originMaxSide = (std::max)(originSrc.cols, originSrc.rows);
     int resize;
@@ -194,8 +196,8 @@ OcrResult OcrLite::detect(const cv::Mat &mat, int padding, int maxSideLen, float
     cv::Mat paddingSrc = makePadding(originSrc, padding);
     ScaleParam scale = getScaleParam(paddingSrc, resize);
     OcrResult result;
-    result = detect(NULL, NULL, paddingSrc, paddingRect, scale,
-                    boxScoreThresh, boxThresh, unClipRatio, doAngle);
+    result = detect(NULL, NULL, paddingSrc, paddingRect, scale, boxScoreThresh, boxThresh,
+                    unClipRatio, doAngle);
     return result;
 }
 
@@ -214,32 +216,31 @@ std::vector<cv::Mat> OcrLite::getPartImages(cv::Mat &src, std::vector<TextBox> &
     return partImages;
 }
 
-OcrResult OcrLite::detect(const char *path, const char *imgName,
-                          cv::Mat &src, cv::Rect &originRect, ScaleParam &scale,
-                          float boxScoreThresh, float boxThresh, float unClipRatio, bool doAngle) {
+OcrResult OcrLite::detect(const char *path, const char *imgName, cv::Mat &src, cv::Rect &originRect,
+                          ScaleParam &scale, float boxScoreThresh, float boxThresh,
+                          float unClipRatio, bool doAngle) {
 
     cv::Mat textBoxPaddingImg = src.clone();
     int thickness = getThickness(src);
 
     Logger("=====Start detect=====\n");
     Logger("ScaleParam(sw:%d,sh:%d,dw:%d,dh:%d,%f,%f)\n", scale.srcWidth, scale.srcHeight,
-           scale.dstWidth, scale.dstHeight,
-           scale.ratioWidth, scale.ratioHeight);
+           scale.dstWidth, scale.dstHeight, scale.ratioWidth, scale.ratioHeight);
 
     Logger("---------- step: dbNet getTextBoxes ----------\n");
     double startTime = getCurrentTime();
-    std::vector<TextBox> textBoxes = dbNet.getTextBoxes(src, scale, boxScoreThresh, boxThresh, unClipRatio);
+    std::vector<TextBox> textBoxes =
+        dbNet.getTextBoxes(src, scale, boxScoreThresh, boxThresh, unClipRatio);
     double endDbNetTime = getCurrentTime();
     double dbNetTime = endDbNetTime - startTime;
     Logger("dbNetTime(%fms)\n", dbNetTime);
 
     for (size_t i = 0; i < textBoxes.size(); ++i) {
-        Logger("TextBox[%d](+padding)[score(%f),[x: %d, y: %d], [x: %d, y: %d], [x: %d, y: %d], [x: %d, y: %d]]\n", i,
-               textBoxes[i].score,
-               textBoxes[i].boxPoint[0].x, textBoxes[i].boxPoint[0].y,
-               textBoxes[i].boxPoint[1].x, textBoxes[i].boxPoint[1].y,
-               textBoxes[i].boxPoint[2].x, textBoxes[i].boxPoint[2].y,
-               textBoxes[i].boxPoint[3].x, textBoxes[i].boxPoint[3].y);
+        Logger("TextBox[%d](+padding)[score(%f),[x: %d, y: %d], [x: %d, y: %d], [x: %d, y: %d], "
+               "[x: %d, y: %d]]\n",
+               i, textBoxes[i].score, textBoxes[i].boxPoint[0].x, textBoxes[i].boxPoint[0].y,
+               textBoxes[i].boxPoint[1].x, textBoxes[i].boxPoint[1].y, textBoxes[i].boxPoint[2].x,
+               textBoxes[i].boxPoint[2].y, textBoxes[i].boxPoint[3].x, textBoxes[i].boxPoint[3].y);
     }
 
     Logger("---------- step: drawTextBoxes ----------\n");
@@ -268,7 +269,8 @@ OcrResult OcrLite::detect(const char *path, const char *imgName,
 
     //Log Angles
     for (size_t i = 0; i < angles.size(); ++i) {
-        Logger("angle[%d][index(%d), score(%f), time(%fms)]\n", i, angles[i].index, angles[i].score, angles[i].time);
+        Logger("angle[%d][index(%d), score(%f), time(%fms)]\n", i, angles[i].index, angles[i].score,
+               angles[i].time);
     }
 
     Logger("---------- step: crnnNet getTextLine ----------\n");
@@ -291,13 +293,23 @@ OcrResult OcrLite::detect(const char *path, const char *imgName,
     std::vector<TextBlock> textBlocks;
     for (size_t i = 0; i < textLines.size(); ++i) {
         std::vector<cv::Point> boxPoint = std::vector<cv::Point>(4);
-        int padding = originRect.x;//padding conversion
-        boxPoint[0] = cv::Point(textBoxes[i].boxPoint[0].x - padding, textBoxes[i].boxPoint[0].y - padding);
-        boxPoint[1] = cv::Point(textBoxes[i].boxPoint[1].x - padding, textBoxes[i].boxPoint[1].y - padding);
-        boxPoint[2] = cv::Point(textBoxes[i].boxPoint[2].x - padding, textBoxes[i].boxPoint[2].y - padding);
-        boxPoint[3] = cv::Point(textBoxes[i].boxPoint[3].x - padding, textBoxes[i].boxPoint[3].y - padding);
-        TextBlock textBlock{boxPoint, textBoxes[i].score, angles[i].index, angles[i].score,
-                            angles[i].time, textLines[i].text, textLines[i].charScores, textLines[i].time,
+        int padding = originRect.x; //padding conversion
+        boxPoint[0] =
+            cv::Point(textBoxes[i].boxPoint[0].x - padding, textBoxes[i].boxPoint[0].y - padding);
+        boxPoint[1] =
+            cv::Point(textBoxes[i].boxPoint[1].x - padding, textBoxes[i].boxPoint[1].y - padding);
+        boxPoint[2] =
+            cv::Point(textBoxes[i].boxPoint[2].x - padding, textBoxes[i].boxPoint[2].y - padding);
+        boxPoint[3] =
+            cv::Point(textBoxes[i].boxPoint[3].x - padding, textBoxes[i].boxPoint[3].y - padding);
+        TextBlock textBlock{boxPoint,
+                            textBoxes[i].score,
+                            angles[i].index,
+                            angles[i].score,
+                            angles[i].time,
+                            textLines[i].text,
+                            textLines[i].charScores,
+                            textLines[i].time,
                             angles[i].time + textLines[i].time};
         textBlocks.emplace_back(textBlock);
     }
@@ -319,13 +331,13 @@ OcrResult OcrLite::detect(const char *path, const char *imgName,
     //Save result.jpg
     if (isOutputResultImg) {
         // Convert result image path to wide string
-    std::string resultImgFile = getResultImgFilePath(path, imgName);
-    int size_needed = MultiByteToWideChar(CP_UTF8, 0, resultImgFile.c_str(), -1, NULL, 0);
-    std::wstring wResultImgFile(size_needed, 0);
-    MultiByteToWideChar(CP_UTF8, 0, resultImgFile.c_str(), -1, &wResultImgFile[0], size_needed);
-    
-    // Save image using wide char API
-    cv::imwrite(resultImgFile, textBoxImg);
+        std::string resultImgFile = getResultImgFilePath(path, imgName);
+        int size_needed = MultiByteToWideChar(CP_UTF8, 0, resultImgFile.c_str(), -1, NULL, 0);
+        std::wstring wResultImgFile(size_needed, 0);
+        MultiByteToWideChar(CP_UTF8, 0, resultImgFile.c_str(), -1, &wResultImgFile[0], size_needed);
+
+        // Save image using wide char API
+        cv::imwrite(resultImgFile, textBoxImg);
     }
 
     if (!layoutStrategy.empty()) {
@@ -334,19 +346,21 @@ OcrResult OcrLite::detect(const char *path, const char *imgName,
     }
 
     std::string strRes;
-    for (auto &textBlock: textBlocks) {
+    for (auto &textBlock : textBlocks) {
         strRes.append(textBlock.text);
         strRes.append(textBlock.end);
     }
 
     if (isOutputResultTxt) {
         // Convert UTF-8 path to wide string
-        int size_needed = MultiByteToWideChar(CP_UTF8, 0, resultTxtPathForWrite.c_str(), -1, NULL, 0);
+        int size_needed =
+            MultiByteToWideChar(CP_UTF8, 0, resultTxtPathForWrite.c_str(), -1, NULL, 0);
         std::wstring wResultTxtPath(size_needed, 0);
-        MultiByteToWideChar(CP_UTF8, 0, resultTxtPathForWrite.c_str(), -1, &wResultTxtPath[0], size_needed);
+        MultiByteToWideChar(CP_UTF8, 0, resultTxtPathForWrite.c_str(), -1, &wResultTxtPath[0],
+                            size_needed);
 
         // Use _wfopen to handle UTF-16 paths
-        FILE* resultTxt = _wfopen(wResultTxtPath.c_str(), L"w");
+        FILE *resultTxt = _wfopen(wResultTxtPath.c_str(), L"w");
         if (resultTxt != nullptr) {
             fwprintf(resultTxt, L"%S", strRes.c_str());
             fflush(resultTxt);

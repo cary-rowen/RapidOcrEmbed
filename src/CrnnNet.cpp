@@ -45,15 +45,16 @@ void CrnnNet::initModel(const std::string &pathStr, const std::string &keysPath)
     } else {
         throw std::runtime_error("CrnnNet: Failed to open dictionary: " + keysPath);
     }
-    if (keys.empty()) throw std::runtime_error("CrnnNet: Empty dictionary");
+    if (keys.empty())
+        throw std::runtime_error("CrnnNet: Empty dictionary");
     keys.insert(keys.begin(), "#");
     keys.emplace_back(" ");
     printf("total keys size(%lu)\n", keys.size());
 }
 
 #ifdef __EMBEDDED_MODELS__
-void CrnnNet::initModel(const unsigned char* modelData, size_t modelSize,
-                        const unsigned char* keysData, size_t keysSize) {
+void CrnnNet::initModel(const unsigned char *modelData, size_t modelSize,
+                        const unsigned char *keysData, size_t keysSize) {
     printf("CrnnNet: Loading embedded model, size=%zu bytes\n", modelSize);
     net = MNN::Interpreter::createFromBuffer(modelData, modelSize);
     if (!net) {
@@ -70,7 +71,7 @@ void CrnnNet::initModel(const unsigned char* modelData, size_t modelSize,
 
     printf("CrnnNet: Loading keys, size=%zu bytes\n", keysSize);
     if (keysData && keysSize > 0) {
-        std::string content(reinterpret_cast<const char*>(keysData), keysSize);
+        std::string content(reinterpret_cast<const char *>(keysData), keysSize);
         std::istringstream stream(content);
         std::string line;
         while (std::getline(stream, line)) {
@@ -88,8 +89,9 @@ void CrnnNet::initModel(const unsigned char* modelData, size_t modelSize,
 }
 #endif
 
-TextLine CrnnNet::scoreToTextLine(const float* outputData, size_t h, size_t w) {
-    if (!outputData || h == 0 || w == 0) return {};
+TextLine CrnnNet::scoreToTextLine(const float *outputData, size_t h, size_t w) {
+    if (!outputData || h == 0 || w == 0)
+        return {};
     auto keySize = keys.size();
     std::string strRes;
     std::vector<float> scores;
@@ -98,7 +100,7 @@ TextLine CrnnNet::scoreToTextLine(const float* outputData, size_t h, size_t w) {
     for (size_t i = 0; i < h; i++) {
         size_t start = i * w;
         size_t stop = (i + 1) * w;
-        const float* best = std::max_element(outputData + start, outputData + stop);
+        const float *best = std::max_element(outputData + start, outputData + stop);
         const size_t maxIndex = best - (outputData + start);
         const float maxValue = *best;
 
@@ -112,11 +114,12 @@ TextLine CrnnNet::scoreToTextLine(const float* outputData, size_t h, size_t w) {
 }
 
 TextLine CrnnNet::getTextLine(const cv::Mat &src) {
-    float scale = (float) dstHeight / (float) src.rows;
-    int dstWidth = int((float) src.cols * scale);
+    float scale = (float)dstHeight / (float)src.rows;
+    int dstWidth = int((float)src.cols * scale);
     cv::Mat srcResize;
     resize(src, srcResize, cv::Size(dstWidth, dstHeight));
-    std::vector<float> inputTensorValues = substractMeanNormalize(srcResize, meanValues, normValues);
+    std::vector<float> inputTensorValues =
+        substractMeanNormalize(srcResize, meanValues, normValues);
 
     // Resize input tensor
     MNN::Tensor *input = net->getSessionInput(session, nullptr);
@@ -124,7 +127,8 @@ TextLine CrnnNet::getTextLine(const cv::Mat &src) {
     net->resizeSession(session);
 
     // Copy data to input tensor
-    ::memcpy(input->host<float>(), inputTensorValues.data(), inputTensorValues.size() * sizeof(float));
+    ::memcpy(input->host<float>(), inputTensorValues.data(),
+             inputTensorValues.size() * sizeof(float));
 
     // Run inference
     net->runSession(session);
@@ -136,7 +140,8 @@ TextLine CrnnNet::getTextLine(const cv::Mat &src) {
     return scoreToTextLine(output->host<float>(), outputShape[1], outputShape[2]);
 }
 
-std::vector<TextLine> CrnnNet::getTextLines(std::vector<cv::Mat> &partImg, const char *path, const char *imgName) {
+std::vector<TextLine> CrnnNet::getTextLines(std::vector<cv::Mat> &partImg, const char *path,
+                                            const char *imgName) {
     int size = partImg.size();
     std::vector<TextLine> textLines(size);
     for (int i = 0; i < size; ++i) {

@@ -1,17 +1,27 @@
 """Windows DLL lifecycle regression: python dll_lifetime.py path/to/library.dll."""
+
 import ctypes as c
-from pathlib import Path
 import shutil
 import sys
 import tempfile
+from pathlib import Path
 
 
 class MemoryCounters(c.Structure):
     _fields_ = [("cb", c.c_ulong), ("PageFaultCount", c.c_ulong)] + [
-        (name, c.c_size_t) for name in (
-            "PeakWorkingSetSize", "WorkingSetSize", "QuotaPeakPagedPoolUsage",
-            "QuotaPagedPoolUsage", "QuotaPeakNonPagedPoolUsage", "QuotaNonPagedPoolUsage",
-            "PagefileUsage", "PeakPagefileUsage", "PrivateUsage")]
+        (name, c.c_size_t)
+        for name in (
+            "PeakWorkingSetSize",
+            "WorkingSetSize",
+            "QuotaPeakPagedPoolUsage",
+            "QuotaPagedPoolUsage",
+            "QuotaPeakNonPagedPoolUsage",
+            "QuotaNonPagedPoolUsage",
+            "PagefileUsage",
+            "PeakPagefileUsage",
+            "PrivateUsage",
+        )
+    ]
 
 
 def main():

@@ -7,7 +7,7 @@
 #include "clipper.hpp"
 
 double getCurrentTime() {
-    return (static_cast<double>(cv::getTickCount())) / cv::getTickFrequency() * 1000;//单位毫秒
+    return (static_cast<double>(cv::getTickCount())) / cv::getTickFrequency() * 1000; //单位毫秒
 }
 
 //onnxruntime init windows
@@ -23,8 +23,8 @@ std::wstring strToWstr(std::string str) {
 ScaleParam getScaleParam(cv::Mat &src, const float scale) {
     int srcWidth = src.cols;
     int srcHeight = src.rows;
-    int dstWidth = int((float) srcWidth * scale);
-    int dstHeight = int((float) srcHeight * scale);
+    int dstWidth = int((float)srcWidth * scale);
+    int dstHeight = int((float)srcHeight * scale);
     if (dstWidth % 32 != 0) {
         dstWidth = (dstWidth / 32 - 1) * 32;
         dstWidth = (std::max)(dstWidth, 32);
@@ -33,8 +33,8 @@ ScaleParam getScaleParam(cv::Mat &src, const float scale) {
         dstHeight = (dstHeight / 32 - 1) * 32;
         dstHeight = (std::max)(dstHeight, 32);
     }
-    float scaleWidth = (float) dstWidth / (float) srcWidth;
-    float scaleHeight = (float) dstHeight / (float) srcHeight;
+    float scaleWidth = (float)dstWidth / (float)srcWidth;
+    float scaleHeight = (float)dstHeight / (float)srcHeight;
     return {srcWidth, srcHeight, dstWidth, dstHeight, scaleWidth, scaleHeight};
 }
 
@@ -59,8 +59,8 @@ ScaleParam getScaleParam(cv::Mat &src, const int targetSize) {
         dstHeight = (dstHeight / 32) * 32;
         dstHeight = (std::max)(dstHeight, 32);
     }
-    float ratioWidth = (float) dstWidth / (float) srcWidth;
-    float ratioHeight = (float) dstHeight / (float) srcHeight;
+    float ratioWidth = (float)dstWidth / (float)srcWidth;
+    float ratioHeight = (float)dstHeight / (float)srcHeight;
     return {srcWidth, srcHeight, dstWidth, dstHeight, ratioWidth, ratioHeight};
 }
 
@@ -88,7 +88,7 @@ void drawTextBox(cv::Mat &boxImg, cv::RotatedRect &rect, int thickness) {
 }
 
 void drawTextBox(cv::Mat &boxImg, const std::vector<cv::Point> &box, int thickness) {
-    auto color = cv::Scalar(0, 0, 255);// B(0) G(0) R(255)
+    auto color = cv::Scalar(0, 0, 255); // B(0) G(0) R(255)
     cv::line(boxImg, box[0], box[1], color, thickness);
     cv::line(boxImg, box[1], box[2], color, thickness);
     cv::line(boxImg, box[2], box[3], color, thickness);
@@ -96,7 +96,7 @@ void drawTextBox(cv::Mat &boxImg, const std::vector<cv::Point> &box, int thickne
 }
 
 void drawTextBoxes(cv::Mat &boxImg, std::vector<TextBox> &textBoxes, int thickness) {
-    for (auto & textBox : textBoxes) {
+    for (auto &textBox : textBoxes) {
         drawTextBox(boxImg, textBox.boxPoint, thickness);
     }
 }
@@ -126,15 +126,15 @@ cv::Mat getRotateCropImage(const cv::Mat &src, std::vector<cv::Point> box) {
     cv::Mat imgCrop;
     src(cv::Rect(left, top, right - left, bottom - top)).copyTo(imgCrop);
 
-    for (auto &point: points) {
+    for (auto &point : points) {
         point.x -= left;
         point.y -= top;
     }
 
-    int imgCropWidth = int(sqrt(pow(points[0].x - points[1].x, 2) +
-                                pow(points[0].y - points[1].y, 2)));
-    int imgCropHeight = int(sqrt(pow(points[0].x - points[3].x, 2) +
-                                 pow(points[0].y - points[3].y, 2)));
+    int imgCropWidth =
+        int(sqrt(pow(points[0].x - points[1].x, 2) + pow(points[0].y - points[1].y, 2)));
+    int imgCropHeight =
+        int(sqrt(pow(points[0].x - points[3].x, 2) + pow(points[0].y - points[3].y, 2)));
 
     cv::Point2f ptsDst[4];
     ptsDst[0] = cv::Point2f(0., 0.);
@@ -151,8 +151,7 @@ cv::Mat getRotateCropImage(const cv::Mat &src, std::vector<cv::Point> box) {
     cv::Mat M = cv::getPerspectiveTransform(ptsSrc, ptsDst);
 
     cv::Mat partImg;
-    cv::warpPerspective(imgCrop, partImg, M,
-                        cv::Size(imgCropWidth, imgCropHeight),
+    cv::warpPerspective(imgCrop, partImg, M, cv::Size(imgCropWidth, imgCropHeight),
                         cv::BORDER_REPLICATE);
 
     if (float(partImg.rows) >= float(partImg.cols) * 1.5) {
@@ -167,8 +166,8 @@ cv::Mat getRotateCropImage(const cv::Mat &src, std::vector<cv::Point> box) {
 
 cv::Mat adjustTargetImg(cv::Mat &src, int dstWidth, int dstHeight) {
     cv::Mat srcResize;
-    float scale = (float) dstHeight / (float) src.rows;
-    int angleWidth = int((float) src.cols * scale);
+    float scale = (float)dstHeight / (float)src.rows;
+    int angleWidth = int((float)src.cols * scale);
     cv::resize(src, srcResize, cv::Size(angleWidth, dstHeight));
     cv::Mat srcFit = cv::Mat(dstHeight, dstWidth, CV_8UC3, cv::Scalar(255, 255, 255));
     if (angleWidth < dstWidth) {
@@ -181,9 +180,7 @@ cv::Mat adjustTargetImg(cv::Mat &src, int dstWidth, int dstHeight) {
     return srcFit;
 }
 
-bool cvPointCompare(const cv::Point &a, const cv::Point &b) {
-    return a.x < b.x;
-}
+bool cvPointCompare(const cv::Point &a, const cv::Point &b) { return a.x < b.x; }
 
 std::vector<cv::Point2f> getMinBoxes(const cv::RotatedRect &boxRect, float &maxSideLen) {
     maxSideLen = std::max(boxRect.size.width, boxRect.size.height);
@@ -236,10 +233,9 @@ float boxScoreFast(const std::vector<cv::Point2f> &boxes, const cv::Mat &pred) {
     cv::fillPoly(mask, pts, npts, 1, cv::Scalar(1));
 
     cv::Mat croppedImg;
-    pred(cv::Rect(minX, minY, maxX - minX + 1, maxY - minY + 1))
-            .copyTo(croppedImg);
+    pred(cv::Rect(minX, minY, maxX - minX + 1, maxY - minY + 1)).copyTo(croppedImg);
 
-    auto score = (float) cv::mean(croppedImg, mask)[0];
+    auto score = (float)cv::mean(croppedImg, mask)[0];
     return score;
 }
 
@@ -248,12 +244,9 @@ float getContourArea(const std::vector<cv::Point2f> &box, float unClipRatio) {
     float area = 0.0f;
     float dist = 0.0f;
     for (size_t i = 0; i < size; i++) {
-        area += box[i].x * box[(i + 1) % size].y -
-                box[i].y * box[(i + 1) % size].x;
-        dist += sqrtf((box[i].x - box[(i + 1) % size].x) *
-                      (box[i].x - box[(i + 1) % size].x) +
-                      (box[i].y - box[(i + 1) % size].y) *
-                      (box[i].y - box[(i + 1) % size].y));
+        area += box[i].x * box[(i + 1) % size].y - box[i].y * box[(i + 1) % size].x;
+        dist += sqrtf((box[i].x - box[(i + 1) % size].x) * (box[i].x - box[(i + 1) % size].x) +
+                      (box[i].y - box[(i + 1) % size].y) * (box[i].y - box[(i + 1) % size].y));
     }
     area = fabs(float(area / 2.0));
 
@@ -289,7 +282,8 @@ cv::RotatedRect unClip(std::vector<cv::Point2f> box, float unClipRatio) {
     return res;
 }
 
-std::vector<float> substractMeanNormalize(cv::Mat &src, const float *meanVals, const float *normVals) {
+std::vector<float> substractMeanNormalize(cv::Mat &src, const float *meanVals,
+                                          const float *normVals) {
     auto inputTensorSize = src.cols * src.rows * src.channels();
     std::vector<float> inputTensorValues(inputTensorSize);
     size_t numChannels = src.channels();
@@ -297,7 +291,8 @@ std::vector<float> substractMeanNormalize(cv::Mat &src, const float *meanVals, c
 
     for (size_t pid = 0; pid < imageSize; pid++) {
         for (size_t ch = 0; ch < numChannels; ++ch) {
-            float data = (float) (src.data[pid * numChannels + ch] * normVals[ch] - meanVals[ch] * normVals[ch]);
+            float data = (float)(src.data[pid * numChannels + ch] * normVals[ch] -
+                                 meanVals[ch] * normVals[ch]);
             inputTensorValues[ch * imageSize + pid] = data;
         }
     }
@@ -307,7 +302,7 @@ std::vector<float> substractMeanNormalize(cv::Mat &src, const float *meanVals, c
 std::vector<int> getAngleIndexes(std::vector<Angle> &angles) {
     std::vector<int> angleIndexes;
     angleIndexes.reserve(angles.size());
-    for (auto &angle: angles) {
+    for (auto &angle : angles) {
         angleIndexes.push_back(angle.index);
     }
     return angleIndexes;
@@ -343,22 +338,21 @@ std::vector<Ort::AllocatedStringPtr> getOutputNames(Ort::Session *session) {
 }
 #endif
 
-
-
-void saveImg(cv::Mat &img, const char *imgPath) {
-    cv::imwrite(imgPath, img);
-}
+void saveImg(cv::Mat &img, const char *imgPath) { cv::imwrite(imgPath, img); }
 
 cv::Mat readImageFile(const char *path, const char *imgName) {
-    if (!path || !imgName) return {};
+    if (!path || !imgName)
+        return {};
     const auto filename = strToWstr(getSrcImgFilePath(path, imgName));
-    HANDLE raw = CreateFileW(filename.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL,
-                             OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (raw == INVALID_HANDLE_VALUE) return {};
+    HANDLE raw = CreateFileW(filename.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+                             FILE_ATTRIBUTE_NORMAL, NULL);
+    if (raw == INVALID_HANDLE_VALUE)
+        return {};
     // Close the handle even if allocating the image buffer or decoding throws.
     std::unique_ptr<void, decltype(&CloseHandle)> file(raw, CloseHandle);
     DWORD size = GetFileSize(file.get(), NULL);
-    if (size == INVALID_FILE_SIZE || size == 0) return {};
+    if (size == INVALID_FILE_SIZE || size == 0)
+        return {};
     std::vector<BYTE> buffer(size);
     DWORD bytesRead = 0;
     if (!ReadFile(file.get(), buffer.data(), size, &bytesRead, NULL) || bytesRead != size)

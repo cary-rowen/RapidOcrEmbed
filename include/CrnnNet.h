@@ -7,8 +7,7 @@
 #include <opencv2/opencv.hpp>
 
 class CrnnNet {
-public:
-
+  public:
     ~CrnnNet();
 
     void setNumThread(int numOfThread);
@@ -18,13 +17,14 @@ public:
     void initModel(const std::string &pathStr, const std::string &keysPath);
 
 #ifdef __EMBEDDED_MODELS__
-    void initModel(const unsigned char* modelData, size_t modelSize,
-                   const unsigned char* keysData, size_t keysSize);
+    void initModel(const unsigned char *modelData, size_t modelSize, const unsigned char *keysData,
+                   size_t keysSize);
 #endif
 
-    std::vector<TextLine> getTextLines(std::vector<cv::Mat> &partImg, const char *path, const char *imgName);
+    std::vector<TextLine> getTextLines(std::vector<cv::Mat> &partImg, const char *path,
+                                       const char *imgName);
 
-private:
+  private:
     friend struct CrnnNetTest;
     bool isOutputDebugImg = false;
     MNN::Interpreter *net = nullptr;
@@ -38,10 +38,9 @@ private:
 
     std::vector<std::string> keys;
 
-    TextLine scoreToTextLine(const float* outputData, size_t h, size_t w);
+    TextLine scoreToTextLine(const float *outputData, size_t h, size_t w);
 
     TextLine getTextLine(const cv::Mat &src);
 };
-
 
 #endif //__OCR_CRNNNET_H__

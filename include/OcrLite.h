@@ -10,7 +10,7 @@
 #include <future>
 
 class OcrLite {
-public:
+  public:
     OcrLite();
 
     ~OcrLite();
@@ -43,27 +43,25 @@ public:
 #endif
 
     TableDetectResult detectTable(const cv::Mat &mat, int padding, int maxSideLen,
-                                   float boxScoreThresh, float boxThresh, float unClipRatio,
-                                   bool doAngle);
+                                  float boxScoreThresh, float boxThresh, float unClipRatio,
+                                  bool doAngle);
 
     void Logger(const char *format, ...);
 
-    OcrResult detect(const char *path, const char *imgName,
-                     int padding, int maxSideLen,
+    OcrResult detect(const char *path, const char *imgName, int padding, int maxSideLen,
                      float boxScoreThresh, float boxThresh, float unClipRatio, bool doAngle);
 
-    OcrResult detect(const cv::Mat &mat,
-                     int padding, int maxSideLen,
-                     float boxScoreThresh, float boxThresh, float unClipRatio, bool doAngle);
+    OcrResult detect(const cv::Mat &mat, int padding, int maxSideLen, float boxScoreThresh,
+                     float boxThresh, float unClipRatio, bool doAngle);
 
-private:
+  private:
     bool isOutputConsole = false;
     bool isOutputPartImg = false;
     bool isOutputResultTxt = false;
     bool isOutputResultImg = false;
     FILE *resultTxt;
     std::string resultTxtPathForWrite;
-    std::string layoutStrategy;  // 排版策略, 默认空字符串(不排版)
+    std::string layoutStrategy; // 排版策略, 默认空字符串(不排版)
     DbNet dbNet;
     AngleNet angleNet;
     CrnnNet crnnNet;
@@ -72,9 +70,8 @@ private:
     std::vector<cv::Mat> getPartImages(cv::Mat &src, std::vector<TextBox> &textBoxes,
                                        const char *path, const char *imgName);
 
-    OcrResult detect(const char *path, const char *imgName,
-                     cv::Mat &src, cv::Rect &originRect, ScaleParam &scale,
-                     float boxScoreThresh = 0.6f, float boxThresh = 0.3f,
+    OcrResult detect(const char *path, const char *imgName, cv::Mat &src, cv::Rect &originRect,
+                     ScaleParam &scale, float boxScoreThresh = 0.6f, float boxThresh = 0.3f,
                      float unClipRatio = 2.0f, bool doAngle = true);
 };
 

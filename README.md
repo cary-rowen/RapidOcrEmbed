@@ -1,84 +1,105 @@
 # RapidOcrEmbed
 
-Windows x64 OCR DLL，内嵌 PP-OCRv6 文字识别模型和 SLANet Plus 表格模型。
-提供 small / medium 两种版本，使用 CPU、FP32 和静态 CRT；无需安装
-MNN、ONNX Runtime、OpenCV 或另外下载模型。
+English · [简体中文](README.zh-CN.md)
 
-[下载 Release](https://github.com/cary-rowen/RapidOcrEmbed/releases) ·
-[CI 构建](https://github.com/cary-rowen/RapidOcrEmbed/actions/workflows/dll.yml) ·
-[源码构建说明](docs/build.md)
+Windows x64 OCR DLLs with embedded PP-OCRv6 text models and a SLANet Plus table
+model. The small and medium variants use the same C API. Both run on the CPU with
+FP32 model weights and a statically linked C runtime. No separate MNN, ONNX
+Runtime, OpenCV or model installation is required.
 
-## 使用
+[Releases](https://github.com/cary-rowen/RapidOcrEmbed/releases) ·
+[CI](https://github.com/cary-rowen/RapidOcrEmbed/actions/workflows/dll.yml) ·
+[Build guide](docs/build.md) · [Development guide](docs/development.md)
 
-解压对应版本的 Release。包内包含 DLL、C/C++ 导入库、`OcrLiteCApi.h`、
-Python 调用示例、构建清单和许可证。small 和 medium 使用同一套 C API。
+## Quick start
 
-使用 **64 位 Python 3.11 或更新版本**运行包内示例，无需安装第三方 Python 包：
+Download and extract a release package. Each package includes a DLL, its C/C++
+import library, the public header, a Python example and license notices.
+
+Run the example with **64-bit Python 3.11 or later**. It needs no third-party
+Python packages:
 
 ```powershell
 python ocr.py --dll RapidOcrOnnx_small.dll image.jpg
 ```
 
-仓库中的相同示例位于 [`examples/ocr.py`](examples/ocr.py)。它演示初始化、读取图片字节、
-使用默认参数识别、取得 UTF-8 文本，以及在 `finally` 中销毁句柄。
-连续识别多张图片时应复用句柄，在所有请求结束后再销毁。
+Use `RapidOcrOnnx_medium.dll` for the medium package. The repository copy of the
+example is [`examples/ocr.py`](examples/ocr.py). It loads image bytes, initializes
+the embedded models, recognizes text with default parameters, decodes UTF-8
+output and destroys the handle in `finally`.
 
-接口定义以 [`include/OcrLiteCApi.h`](include/OcrLiteCApi.h) 为准：
+## API usage
 
-| 接口 | 用途 |
-|------|------|
-| `OcrInitEmbedded` / `OcrDestroy` | 创建、销毁模型句柄 |
-| `OcrDetectMem` / `OcrGetResult` | 从图片字节识别，读取文本 |
-| `OcrDetectMemEx` / `OcrGetBlock*` | 获取文本块、位置、置信度 |
-| `OcrInitTableEmbedded` / `OcrDetectTableMem` | 表格识别 |
-| `OcrSetTableMode` | 选择 SLANet（0）或 img2table（1） |
-| `OcrGetTableResult` | 读取表格 HTML |
-| `OcrFreeResult` | 释放由 `OcrGetResultMem` 或 `OcrGetTableResultMem` 分配的内存 |
+The public interface is defined in [`include/OcrLiteCApi.h`](include/OcrLiteCApi.h).
+C and C++ callers can include it directly and link the matching import library.
+No embedded-model macro is needed; `__CLIB__` is reserved for building the DLL.
+Import functions by name. Export ordinals are not a stable interface.
 
-调用者自己提供 `OcrGetResult` 的缓冲区时无需调用 `OcrFreeResult`。
-两个 `*ResultMem` 返回的非空指针必须交回 DLL 释放，包括长度为 0 的结果。
-按函数名称导入；导出序号不是稳定接口。C++ 调用者定义 `__EMBEDDED_MODELS__`，
-不定义库内部使用的 `__CLIB__`。
+| Functions | Purpose |
+| --- | --- |
+| `OcrInitEmbedded` / `OcrDestroy` | Create and destroy a model handle |
+| `OcrDetectMem` / `OcrGetResult` | Recognize encoded image bytes and retrieve text |
+| `OcrDetectMemEx` / `OcrGetBlock*` | Retrieve text blocks, positions and confidence scores |
+| `OcrInitTableEmbedded` / `OcrDetectTableMem` | Initialize and run table recognition |
+| `OcrSetTableMode` | Select SLANet (0) or bordered-table detection with img2table (1) |
+| `OcrGetTableResult` | Retrieve table HTML |
+| `OcrFreeResult` | Free memory allocated by either `*ResultMem` function |
 
-## 构建
+Reuse a handle for successive images. Serialize all operations on the same
+handle, including result access and destruction. Check initialization and
+detection return values before reading results.
 
-安装 Visual Studio 2022 C++ 工作负载（v143、Windows SDK）、Git 和 64 位 Python。
-在仓库根目录运行：
+Text results are UTF-8. For caller-owned buffers, query the required byte count
+with a null buffer and zero capacity, then allocate one extra byte for the NUL
+terminator. Do not pass these buffers to `OcrFreeResult`. Every non-null pointer
+returned by `OcrGetResultMem` or `OcrGetTableResultMem` must instead be released
+with `OcrFreeResult`, including an allocation whose reported text length is zero.
+These allocations can outlive the OCR handle, but must be freed before unloading
+the DLL.
+
+## Build from source
+
+Install Visual Studio 2022 with the C++ workload, v143 tools and Windows SDK,
+Git, and 64-bit Python 3.11 or later. From the repository root, run:
 
 ```powershell
-python -m pip install PyYAML==6.0.3 cmake==3.31.10
+python -m pip install -r requirements-build.txt
 python scripts/build_dependencies.py --jobs 2
 python scripts/download_models.py small
 python scripts/build.py small
 python examples/ocr.py --dll dist/small/RapidOcrOnnx_small.dll tests/fixtures/mixed-text.jpg
 ```
 
-将 `small` 替换成 `medium` 可构建另一版本。依赖编译一次即可复用。
-构建只生成 DLL 和导入库，不包含桌面应用或量化选项。CI 同时验证两种版本，
-通过后提供构件；推送 `v*` 标签会发布 Release。
+Replace `small` with `medium` to build the other variant. Build them sequentially
+in one checkout because downloaded and converted model files are shared. The
+compiled dependencies can be reused. See the [build guide](docs/build.md) for
+configuration, validation and release packaging.
 
-## 目录
+MNN, MNNConvert, ONNX Runtime and OpenCV are built from pinned source commits.
+Model weights are pinned official pretrained downloads; this project does not
+train models. The build produces DLLs and import libraries, without a desktop
+application or model quantization.
+
+## Repository layout
 
 ```text
-include/                 C API 和内部 C++ 头文件
-src/                     OCR、表格识别与 C API 实现
-scripts/                 源码依赖构建、模型下载、DLL 构建
-cmake/                   ONNX Runtime 安装修正补丁
-third_party/img2table/   DLL 使用的表格识别 C++ 源码
-tests/                   构建、接口、资源生命周期和识别回归测试
-tests/fixtures/          文字和表格识别的回归图片
-examples/                可运行的 DLL 调用示例
-docs/                    构建说明
-models/                  下载的模型，不纳入 Git
-build/                   源码依赖、生成头文件和编译目录，不纳入 Git
-dist/                    DLL 和导入库，不纳入 Git
+include/                 Public C API and internal C++ headers
+src/                     OCR, table recognition and C API implementation
+scripts/                 Dependency builds, model downloads and DLL builds
+cmake/                   ONNX Runtime installation patch
+third_party/img2table/   Bordered-table detection sources used by the DLL
+tests/                   Build, API, lifecycle and recognition regression tests
+tests/fixtures/          Text and table test images
+examples/                Runnable DLL usage example
+docs/                    English and Chinese build and development guides
+models/                  Downloaded and converted models; ignored by Git
+build/                   Dependency sources, generated headers and builds; ignored
+dist/                    DLLs, import libraries and packages; ignored
 ```
 
-MNN 负责文字识别，ONNX Runtime 负责表格模型推理，OpenCV 负责图像处理；
-三者及模型转换器均由固定源码提交构建。模型权重仍使用固定版本的官方预训练模型。
+## License
 
-## 许可证
-
-基于 [RapidAI/RapidOcrOnnx](https://github.com/RapidAI/RapidOcrOnnx) 的派生项目。
-项目许可证见 [LICENSE](LICENSE)，保留的第三方代码及模型归属见
-[NOTICE](NOTICE) 和 [LICENSES](LICENSES)。
+This project is derived from
+[RapidAI/RapidOcrOnnx](https://github.com/RapidAI/RapidOcrOnnx). See [LICENSE](LICENSE)
+for the project license, and [NOTICE](NOTICE) and [LICENSES](LICENSES) for retained
+third-party code and model attribution.

@@ -13,11 +13,30 @@ permissions:
 
 concurrency:
   group: source-dll-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  quality:
+    name: Format and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install quality tools
+        run: python -m pip install pre-commit==4.5.1
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-py311-${{ hashFiles('.pre-commit-config.yaml') }}
+      - name: Check source, workflows and documentation
+        run: python -m pre_commit run --all-files
+
   dependencies:
     name: Build dependencies from source
+    needs: quality
     runs-on: windows-2022
     timeout-minutes: 180
     env:
@@ -32,8 +51,8 @@ jobs:
           python-version: '3.11'
           architecture: x64
       - name: Install build tools
-        run: python -m pip install PyYAML==6.0.3 cmake==3.31.10
-      - name: Test build failure handling
+        run: python -m pip install -r requirements-build.txt
+      - name: Test build scripts and example
         run: python -m unittest discover -s tests -p 'test_*.py'
       - name: Compile MNN, converter, OpenCV and ONNX Runtime
         run: python scripts/build_dependencies.py --jobs 2
@@ -65,9 +84,7 @@ jobs:
           python-version: '3.11'
           architecture: x64
       - name: Install build tools
-        run: |
-          python -m pip install PyYAML==6.0.3 cmake==3.31.10
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        run: python -m pip install -r requirements-build.txt
       - uses: actions/download-artifact@v4
         with:
           name: source-dependencies-windows-x64
@@ -82,7 +99,7 @@ jobs:
           New-Item -ItemType Directory -Path "$package/LICENSES" -Force | Out-Null
           Copy-Item 'dist/${{ matrix.model }}/RapidOcrOnnx_${{ matrix.model }}.dll' "$package/RapidOcrOnnx_${{ matrix.model }}.dll"
           Copy-Item 'dist/${{ matrix.model }}/RapidOcrOnnx_${{ matrix.model }}.lib' "$package/RapidOcrOnnx_${{ matrix.model }}.lib"
-          Copy-Item 'include/OcrLiteCApi.h', 'LICENSE', 'NOTICE', 'docs/build.md', 'examples/ocr.py' $package
+          Copy-Item 'include/OcrLiteCApi.h', 'LICENSE', 'NOTICE', 'docs/build.md', 'docs/build.zh-CN.md', 'examples/ocr.py' $package
           Copy-Item 'LICENSES/*' "$package/LICENSES"
           foreach ($dependency in 'mnn', 'opencv', 'onnxruntime') {
             Copy-Item "build/source-deps/install/$dependency/LICENSE" "$package/LICENSES/$dependency-LICENSE.txt"
@@ -98,6 +115,11 @@ jobs:
         run: python tests/smoke_dll.py dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.dll dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.lib
       - name: Run the packaged Python example
         run: python dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/ocr.py --dll dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.dll tests/fixtures/mixed-text.jpg
+      - name: Check the C header and import library
+        run: |
+          cmake --build build/windows-x64-${{ matrix.model }} --config Release --target api_consumer --parallel 2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & build/windows-x64-${{ matrix.model }}/Release/api_consumer.exe
       - name: Check static runtime linkage
         run: |
           $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
@@ -143,7 +165,7 @@ jobs:
 
   release:
     name: Publish release
-    if: startsWith(github.ref, 'refs/tags/v') && github.event_name != 'pull_request'
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:

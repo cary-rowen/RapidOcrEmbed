@@ -15,26 +15,27 @@
 #include <windows.h>
 #endif
 
-extern "C"
-{
+extern "C" {
 struct OCR_OBJ {
     OcrLite OcrObj;
     std::string strRes;
     OcrResult ocrResult;
     TableDetectResult tableResult;
     std::string tableStrRes;
-    int tableMode = 0;  // 0=ONNX(SLANet), 1=img2table-cpp
-    std::vector<std::array<int,4>> tableCells;
+    int tableMode = 0; // 0=ONNX(SLANet), 1=img2table-cpp
+    std::vector<std::array<int, 4>> tableCells;
 };
 
 static void clearOcrResult(OCR_OBJ *obj) {
-    if (!obj) return;
+    if (!obj)
+        return;
     obj->strRes.clear();
     obj->ocrResult = {};
 }
 
 static void clearTableResult(OCR_OBJ *obj) {
-    if (!obj) return;
+    if (!obj)
+        return;
     obj->tableResult = {};
     obj->tableStrRes.clear();
     obj->tableCells.clear();
@@ -42,17 +43,23 @@ static void clearTableResult(OCR_OBJ *obj) {
 
 static OCR_PARAM getParam(const OCR_PARAM *param, int defaultAngle) {
     OCR_PARAM value = param ? *param : OCR_PARAM{50, 1024, 0.6f, 0.3f, 2.0f, defaultAngle};
-    if (value.padding == 0) value.padding = 50;
-    if (value.maxSideLen == 0) value.maxSideLen = 1024;
-    if (value.boxScoreThresh == 0) value.boxScoreThresh = 0.6f;
-    if (value.boxThresh == 0) value.boxThresh = 0.3f;
-    if (value.unClipRatio == 0) value.unClipRatio = 2.0f;
+    if (value.padding == 0)
+        value.padding = 50;
+    if (value.maxSideLen == 0)
+        value.maxSideLen = 1024;
+    if (value.boxScoreThresh == 0)
+        value.boxScoreThresh = 0.6f;
+    if (value.boxThresh == 0)
+        value.boxThresh = 0.3f;
+    if (value.unClipRatio == 0)
+        value.unClipRatio = 2.0f;
     return value;
 }
 
-_QM_OCR_API OCR_HANDLE
-OcrInit(const char *szDetModel, const char *szClsModel, const char *szRecModel, const char *szKeyPath, int nThreads) try {
-    if (!szDetModel || !szClsModel || !szRecModel || !szKeyPath) return nullptr;
+_QM_OCR_API OCR_HANDLE OcrInit(const char *szDetModel, const char *szClsModel,
+                               const char *szRecModel, const char *szKeyPath, int nThreads) try {
+    if (!szDetModel || !szClsModel || !szRecModel || !szKeyPath)
+        return nullptr;
     auto obj = std::make_unique<OCR_OBJ>();
     obj->OcrObj.setNumThread(nThreads);
     obj->OcrObj.initModels(szDetModel, szClsModel, szRecModel, szKeyPath);
@@ -62,18 +69,15 @@ OcrInit(const char *szDetModel, const char *szClsModel, const char *szRecModel, 
 }
 
 #ifdef __EMBEDDED_MODELS__
-_QM_OCR_API OCR_HANDLE
-OcrInitEmbedded(int nThreads) try {
+_QM_OCR_API OCR_HANDLE OcrInitEmbedded(int nThreads) try {
     auto pOcrObj = std::make_unique<OCR_OBJ>();
     pOcrObj->OcrObj.setNumThread(nThreads);
-    auto f_ocr = std::async(std::launch::async, [&]{
-        pOcrObj->OcrObj.initModels();
-    });
+    auto f_ocr = std::async(std::launch::async, [&] { pOcrObj->OcrObj.initModels(); });
     f_ocr.get();
     // Table init is best-effort; failure should not block OCR
     try {
         pOcrObj->OcrObj.initTableModel();
-    } catch (const std::exception& e) {
+    } catch (const std::exception &e) {
         printf("Warning: Table model init failed (OCR still available): %s\n", e.what());
     } catch (...) {
         printf("Warning: Table model init failed (OCR still available)\n");
@@ -84,10 +88,10 @@ OcrInitEmbedded(int nThreads) try {
 }
 #endif
 
-_QM_OCR_API OCR_BOOL
-OcrDetect(OCR_HANDLE handle, const char *imgPath, const char *imgName, OCR_PARAM *pParam) try {
+_QM_OCR_API OCR_BOOL OcrDetect(OCR_HANDLE handle, const char *imgPath, const char *imgName,
+                               OCR_PARAM *pParam) try {
 
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj)
         return FALSE;
     clearOcrResult(pOcrObj);
@@ -95,8 +99,8 @@ OcrDetect(OCR_HANDLE handle, const char *imgPath, const char *imgName, OCR_PARAM
     OCR_PARAM Param = getParam(pParam, 1);
 
     OcrResult result = pOcrObj->OcrObj.detect(imgPath, imgName, Param.padding, Param.maxSideLen,
-                                              Param.boxScoreThresh, Param.boxThresh, Param.unClipRatio,
-                                              Param.doAngle != 0);
+                                              Param.boxScoreThresh, Param.boxThresh,
+                                              Param.unClipRatio, Param.doAngle != 0);
     if (result.strRes.length() > 0) {
         pOcrObj->strRes = result.strRes;
         return TRUE;
@@ -107,10 +111,10 @@ OcrDetect(OCR_HANDLE handle, const char *imgPath, const char *imgName, OCR_PARAM
     return FALSE;
 }
 
-_QM_OCR_API OCR_BOOL
-OcrDetectMem(OCR_HANDLE handle, const unsigned char *imgData, int imgSize, OCR_PARAM *pParam) try {
+_QM_OCR_API OCR_BOOL OcrDetectMem(OCR_HANDLE handle, const unsigned char *imgData, int imgSize,
+                                  OCR_PARAM *pParam) try {
 
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj)
         return FALSE;
     clearOcrResult(pOcrObj);
@@ -126,9 +130,9 @@ OcrDetectMem(OCR_HANDLE handle, const unsigned char *imgData, int imgSize, OCR_P
     if (img.empty())
         return FALSE;
 
-    OcrResult result = pOcrObj->OcrObj.detect(img, Param.padding, Param.maxSideLen,
-                                              Param.boxScoreThresh, Param.boxThresh, Param.unClipRatio,
-                                              Param.doAngle != 0);
+    OcrResult result =
+        pOcrObj->OcrObj.detect(img, Param.padding, Param.maxSideLen, Param.boxScoreThresh,
+                               Param.boxThresh, Param.unClipRatio, Param.doAngle != 0);
     if (result.strRes.length() > 0) {
         pOcrObj->strRes = result.strRes;
         return TRUE;
@@ -139,16 +143,15 @@ OcrDetectMem(OCR_HANDLE handle, const unsigned char *imgData, int imgSize, OCR_P
     return FALSE;
 }
 
-
 _QM_OCR_API int OcrGetLen(OCR_HANDLE handle) {
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj)
         return 0;
     return pOcrObj->strRes.size() + 1;
 }
 
 _QM_OCR_API int OcrGetResult(OCR_HANDLE handle, char *szBuf, int nLen) {
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj)
         return 0;
 
@@ -165,7 +168,7 @@ _QM_OCR_API int OcrGetResultMem(OCR_HANDLE handle, char **szBuf) {
     if (!szBuf)
         return 0;
     *szBuf = nullptr;
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj)
         return 0;
 
@@ -181,20 +184,18 @@ _QM_OCR_API int OcrGetResultMem(OCR_HANDLE handle, char **szBuf) {
     return len - 1;
 }
 
-_QM_OCR_API void OcrFreeResult(void *buffer) {
-    free(buffer);
-}
+_QM_OCR_API void OcrFreeResult(void *buffer) { free(buffer); }
 
 _QM_OCR_API void OcrDestroy(OCR_HANDLE handle) {
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (pOcrObj)
         delete pOcrObj;
 }
 
-_QM_OCR_API int
-OcrDetectEx(OCR_HANDLE handle, const char *imgPath, const char *imgName, OCR_PARAM *pParam) try {
+_QM_OCR_API int OcrDetectEx(OCR_HANDLE handle, const char *imgPath, const char *imgName,
+                            OCR_PARAM *pParam) try {
 
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj)
         return 0;
     clearOcrResult(pOcrObj);
@@ -202,11 +203,11 @@ OcrDetectEx(OCR_HANDLE handle, const char *imgPath, const char *imgName, OCR_PAR
     OCR_PARAM Param = getParam(pParam, 1);
 
     pOcrObj->ocrResult = pOcrObj->OcrObj.detect(imgPath, imgName, Param.padding, Param.maxSideLen,
-                                              Param.boxScoreThresh, Param.boxThresh, Param.unClipRatio,
-                                              Param.doAngle != 0);
+                                                Param.boxScoreThresh, Param.boxThresh,
+                                                Param.unClipRatio, Param.doAngle != 0);
 
     std::string allText;
-    for (const auto& block : pOcrObj->ocrResult.textBlocks) {
+    for (const auto &block : pOcrObj->ocrResult.textBlocks) {
         allText += block.text;
         allText += block.end;
     }
@@ -218,10 +219,10 @@ OcrDetectEx(OCR_HANDLE handle, const char *imgPath, const char *imgName, OCR_PAR
     return 0;
 }
 
-_QM_OCR_API int
-OcrDetectMemEx(OCR_HANDLE handle, const unsigned char *imgData, int imgSize, OCR_PARAM *pParam) try {
+_QM_OCR_API int OcrDetectMemEx(OCR_HANDLE handle, const unsigned char *imgData, int imgSize,
+                               OCR_PARAM *pParam) try {
 
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj)
         return 0;
     clearOcrResult(pOcrObj);
@@ -237,12 +238,12 @@ OcrDetectMemEx(OCR_HANDLE handle, const unsigned char *imgData, int imgSize, OCR
     if (img.empty())
         return 0;
 
-    pOcrObj->ocrResult = pOcrObj->OcrObj.detect(img, Param.padding, Param.maxSideLen,
-                                              Param.boxScoreThresh, Param.boxThresh, Param.unClipRatio,
-                                              Param.doAngle != 0);
+    pOcrObj->ocrResult =
+        pOcrObj->OcrObj.detect(img, Param.padding, Param.maxSideLen, Param.boxScoreThresh,
+                               Param.boxThresh, Param.unClipRatio, Param.doAngle != 0);
 
     std::string allText;
-    for (const auto& block : pOcrObj->ocrResult.textBlocks) {
+    for (const auto &block : pOcrObj->ocrResult.textBlocks) {
         allText += block.text;
         allText += block.end;
     }
@@ -255,18 +256,18 @@ OcrDetectMemEx(OCR_HANDLE handle, const unsigned char *imgData, int imgSize, OCR
 }
 
 _QM_OCR_API int OcrGetBlockCount(OCR_HANDLE handle) {
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj)
         return 0;
     return (int)pOcrObj->ocrResult.textBlocks.size();
 }
 
 _QM_OCR_API int OcrGetBlockText(OCR_HANDLE handle, int index, char *szBuf, int nLen) {
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj || index < 0 || index >= (int)pOcrObj->ocrResult.textBlocks.size())
         return 0;
 
-    const std::string& text = pOcrObj->ocrResult.textBlocks[index].text;
+    const std::string &text = pOcrObj->ocrResult.textBlocks[index].text;
     int copyLen = (int)text.size();
     if (nLen > copyLen) {
         strncpy(szBuf, text.c_str(), copyLen);
@@ -276,18 +277,18 @@ _QM_OCR_API int OcrGetBlockText(OCR_HANDLE handle, int index, char *szBuf, int n
 }
 
 _QM_OCR_API float OcrGetBlockScore(OCR_HANDLE handle, int index) {
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj || index < 0 || index >= (int)pOcrObj->ocrResult.textBlocks.size())
         return 0.0f;
     return pOcrObj->ocrResult.textBlocks[index].boxScore;
 }
 
 _QM_OCR_API int OcrGetBlockBox(OCR_HANDLE handle, int index, int *szBuf) {
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj || index < 0 || index >= (int)pOcrObj->ocrResult.textBlocks.size())
         return 0;
 
-    const auto& boxPoint = pOcrObj->ocrResult.textBlocks[index].boxPoint;
+    const auto &boxPoint = pOcrObj->ocrResult.textBlocks[index].boxPoint;
     if (boxPoint.size() != 4)
         return 0;
 
@@ -304,11 +305,11 @@ _QM_OCR_API int OcrGetBlockBox(OCR_HANDLE handle, int index, int *szBuf) {
 }
 
 _QM_OCR_API int OcrGetBlockCharScores(OCR_HANDLE handle, int index, float *szBuf, int nLen) {
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj || index < 0 || index >= (int)pOcrObj->ocrResult.textBlocks.size())
         return 0;
 
-    const auto& charScores = pOcrObj->ocrResult.textBlocks[index].charScores;
+    const auto &charScores = pOcrObj->ocrResult.textBlocks[index].charScores;
     int count = (int)charScores.size();
     int copyCount = count < nLen ? count : nLen;
     for (int i = 0; i < copyCount; i++) {
@@ -318,28 +319,28 @@ _QM_OCR_API int OcrGetBlockCharScores(OCR_HANDLE handle, int index, float *szBuf
 }
 
 _QM_OCR_API int OcrGetBlockAngle(OCR_HANDLE handle, int index) {
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj || index < 0 || index >= (int)pOcrObj->ocrResult.textBlocks.size())
         return -1;
     return pOcrObj->ocrResult.textBlocks[index].angleIndex;
 }
 
 _QM_OCR_API float OcrGetBlockAngleScore(OCR_HANDLE handle, int index) {
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj || index < 0 || index >= (int)pOcrObj->ocrResult.textBlocks.size())
         return 0.0f;
     return pOcrObj->ocrResult.textBlocks[index].angleScore;
 }
 
 _QM_OCR_API void OcrSetLayoutStrategy(OCR_HANDLE handle, const char *szStrategy) {
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj)
         return;
     pOcrObj->OcrObj.setLayoutStrategy(szStrategy ? szStrategy : "");
 }
 
 _QM_OCR_API int OcrGetLayoutStrategy(OCR_HANDLE handle, char *szBuf, int nLen) {
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj)
         return 0;
     std::string strategy = pOcrObj->OcrObj.getLayoutStrategy();
@@ -351,54 +352,69 @@ _QM_OCR_API int OcrGetLayoutStrategy(OCR_HANDLE handle, char *szBuf, int nLen) {
     return copyLen;
 }
 
-_QM_OCR_API int OcrGetLayoutStrategyCount() {
-    return layoutStrategyCount();
-}
+_QM_OCR_API int OcrGetLayoutStrategyCount() { return layoutStrategyCount(); }
 
-_QM_OCR_API int OcrGetLayoutStrategyInfo(int index, char *szKey, int keyLen, char *szLabel, int labelLen, char *szDesc, int descLen) {
+_QM_OCR_API int OcrGetLayoutStrategyInfo(int index, char *szKey, int keyLen, char *szLabel,
+                                         int labelLen, char *szDesc, int descLen) {
     int count = layoutStrategyCount();
     if (index < 0 || index >= count)
         return 0;
-    const char* key = layoutStrategyKey(index);
+    const char *key = layoutStrategyKey(index);
     if (szKey && keyLen > 0) {
         int len = (int)strlen(key);
-        if (len >= keyLen) len = keyLen - 1;
+        if (len >= keyLen)
+            len = keyLen - 1;
         strncpy(szKey, key, len);
         szKey[len] = 0;
     }
     if (szLabel && labelLen > 0) {
-        const char* label = "";
-        if (index == 0) label = "Multi-Para";
-        else if (index == 1) label = "Multi-Line";
-        else if (index == 2) label = "Multi-None";
-        else if (index == 3) label = "Single-Para";
-        else if (index == 4) label = "Single-Line";
-        else if (index == 5) label = "Single-None";
-        else if (index == 6) label = "Single-Code";
+        const char *label = "";
+        if (index == 0)
+            label = "Multi-Para";
+        else if (index == 1)
+            label = "Multi-Line";
+        else if (index == 2)
+            label = "Multi-None";
+        else if (index == 3)
+            label = "Single-Para";
+        else if (index == 4)
+            label = "Single-Line";
+        else if (index == 5)
+            label = "Single-None";
+        else if (index == 6)
+            label = "Single-Code";
         int len = (int)strlen(label);
-        if (len >= labelLen) len = labelLen - 1;
+        if (len >= labelLen)
+            len = labelLen - 1;
         strncpy(szLabel, label, len);
         szLabel[len] = 0;
     }
     if (szDesc && descLen > 0) {
-        const char* desc = "";
-        if (index == 0) desc = "Multi-column, merge paragraphs";
-        else if (index == 1) desc = "Multi-column, each line";
-        else if (index == 2) desc = "Multi-column, continuous";
-        else if (index == 3) desc = "Single-column, merge paragraphs";
-        else if (index == 4) desc = "Single-column, each line";
-        else if (index == 5) desc = "Single-column, continuous";
-        else if (index == 6) desc = "Single-column, preserve indent";
+        const char *desc = "";
+        if (index == 0)
+            desc = "Multi-column, merge paragraphs";
+        else if (index == 1)
+            desc = "Multi-column, each line";
+        else if (index == 2)
+            desc = "Multi-column, continuous";
+        else if (index == 3)
+            desc = "Single-column, merge paragraphs";
+        else if (index == 4)
+            desc = "Single-column, each line";
+        else if (index == 5)
+            desc = "Single-column, continuous";
+        else if (index == 6)
+            desc = "Single-column, preserve indent";
         int len = (int)strlen(desc);
-        if (len >= descLen) len = descLen - 1;
+        if (len >= descLen)
+            len = descLen - 1;
         strncpy(szDesc, desc, len);
         szDesc[len] = 0;
     }
     return 1;
 }
 
-_QM_OCR_API OCR_BOOL
-OcrInitTable(const char *szTableModel, const char *szTableDict, int nThreads) {
+_QM_OCR_API OCR_BOOL OcrInitTable(const char *szTableModel, const char *szTableDict, int nThreads) {
     if (!szTableModel || !szTableDict)
         return FALSE;
     try {
@@ -412,14 +428,13 @@ OcrInitTable(const char *szTableModel, const char *szTableDict, int nThreads) {
 }
 
 #ifdef __EMBEDDED_MODELS__
-_QM_OCR_API OCR_HANDLE
-OcrInitTableEmbedded(int nThreads) try {
+_QM_OCR_API OCR_HANDLE OcrInitTableEmbedded(int nThreads) try {
     auto pOcrObj = std::make_unique<OCR_OBJ>();
     pOcrObj->OcrObj.setNumThread(nThreads);
     pOcrObj->OcrObj.initModels();
     try {
         pOcrObj->OcrObj.initTableModel();
-    } catch (const std::exception& e) {
+    } catch (const std::exception &e) {
         printf("Warning: Table model init failed: %s\n", e.what());
     } catch (...) {
         printf("Warning: Table model init failed\n");
@@ -431,36 +446,41 @@ OcrInitTableEmbedded(int nThreads) try {
 #endif
 
 // Fill OCR text into table cells based on IoU matching
-static void fillTableCellsWithOcr(std::vector<table::Table>& tables,
-                                  const std::vector<TextBlock>& ocrBlocks,
-                                  std::vector<std::array<int,4>>* outCells = nullptr) {
-    for (auto& tbl : tables) {
+static void fillTableCellsWithOcr(std::vector<table::Table> &tables,
+                                  const std::vector<TextBlock> &ocrBlocks,
+                                  std::vector<std::array<int, 4>> *outCells = nullptr) {
+    for (auto &tbl : tables) {
         // Step 1: Fill all cells with OCR text
         for (size_t ri = 0; ri < tbl.rows.size(); ri++) {
-            auto& row = tbl.rows[ri];
+            auto &row = tbl.rows[ri];
             for (size_t ci = 0; ci < row.cells.size(); ci++) {
-                auto& cell = row.cells[ci];
+                auto &cell = row.cells[ci];
                 std::string cellText;
                 float bestIou = 0.0f;
 
                 for (size_t bi = 0; bi < ocrBlocks.size(); bi++) {
-                    auto& block = ocrBlocks[bi];
+                    auto &block = ocrBlocks[bi];
                     float bx0 = (float)block.boxPoint[0].x, by0 = (float)block.boxPoint[0].y;
                     float bx1 = bx0, by1 = by0;
-                    for (auto& pt : block.boxPoint) {
-                        bx0 = std::min(bx0, (float)pt.x); by0 = std::min(by0, (float)pt.y);
-                        bx1 = std::max(bx1, (float)pt.x); by1 = std::max(by1, (float)pt.y);
+                    for (auto &pt : block.boxPoint) {
+                        bx0 = std::min(bx0, (float)pt.x);
+                        by0 = std::min(by0, (float)pt.y);
+                        bx1 = std::max(bx1, (float)pt.x);
+                        by1 = std::max(by1, (float)pt.y);
                     }
                     float cx0 = (float)cell.x1, cy0 = (float)cell.y1;
                     float cx1 = (float)cell.x2, cy1 = (float)cell.y2;
                     float ix0 = std::max(bx0, cx0), iy0 = std::max(by0, cy0);
                     float ix1 = std::min(bx1, cx1), iy1 = std::min(by1, cy1);
                     float inter = std::max(0.0f, ix1 - ix0) * std::max(0.0f, iy1 - iy0);
-                    float cellArea = (cx1-cx0)*(cy1-cy0);
-                    float ocrArea = (bx1-bx0)*(by1-by0);
+                    float cellArea = (cx1 - cx0) * (cy1 - cy0);
+                    float ocrArea = (bx1 - bx0) * (by1 - by0);
                     float iou = inter / (ocrArea + cellArea - inter + 1e-8f);
 
-                    if (iou > bestIou && iou > 0.1f) { bestIou = iou; cellText = block.text; }
+                    if (iou > bestIou && iou > 0.1f) {
+                        bestIou = iou;
+                        cellText = block.text;
+                    }
                 }
                 cell.content = cellText;
 
@@ -473,11 +493,11 @@ static void fillTableCellsWithOcr(std::vector<table::Table>& tables,
         // Step 2: Merge content from duplicate cells (rowspan) to first occurrence
         for (size_t ri = 0; ri < tbl.rows.size(); ri++) {
             for (size_t ci = 0; ci < tbl.rows[ri].cells.size(); ci++) {
-                auto& cell = tbl.rows[ri].cells[ci];
+                auto &cell = tbl.rows[ri].cells[ci];
                 if (cell.content.empty()) {
                     for (size_t rj = ri + 1; rj < tbl.rows.size(); rj++) {
                         if (ci < tbl.rows[rj].cells.size()) {
-                            auto& laterCell = tbl.rows[rj].cells[ci];
+                            auto &laterCell = tbl.rows[rj].cells[ci];
                             if (laterCell.x1 == cell.x1 && laterCell.y1 == cell.y1 &&
                                 laterCell.x2 == cell.x2 && laterCell.y2 == cell.y2 &&
                                 !laterCell.content.empty()) {
@@ -493,19 +513,19 @@ static void fillTableCellsWithOcr(std::vector<table::Table>& tables,
 }
 
 // Generate HTML using the unified generateHTML function from img2table-cpp
-static std::string buildTableHtml(std::vector<table::Table>& tables,
-                                  const std::vector<TextBlock>& ocrBlocks,
-                                  std::vector<std::array<int,4>>* outCells = nullptr) {
+static std::string buildTableHtml(std::vector<table::Table> &tables,
+                                  const std::vector<TextBlock> &ocrBlocks,
+                                  std::vector<std::array<int, 4>> *outCells = nullptr) {
     fillTableCellsWithOcr(tables, ocrBlocks, outCells);
 
     std::string html;
-    for (auto& tbl : tables) {
+    for (auto &tbl : tables) {
         html += table::generateHTML(tbl);
     }
     return html;
 }
 
-static std::string wrapFullHtml(const std::string& tableHtml, int imgW = 0, int imgH = 0) {
+static std::string wrapFullHtml(const std::string &tableHtml, int imgW = 0, int imgH = 0) {
     // Remove <tbody> and </tbody> tags
     std::string clean = tableHtml;
     size_t pos;
@@ -520,7 +540,8 @@ static std::string wrapFullHtml(const std::string& tableHtml, int imgW = 0, int 
         size_t trPos = 0;
         while ((trPos = clean.find("<tr>", trPos)) != std::string::npos) {
             size_t trEnd = clean.find("</tr>", trPos);
-            if (trEnd == std::string::npos) break;
+            if (trEnd == std::string::npos)
+                break;
             size_t tdPos = clean.find("<td", trPos + 4);
             if (tdPos != std::string::npos && tdPos < trEnd) {
                 size_t hPos = clean.find("height:", tdPos);
@@ -538,8 +559,11 @@ static std::string wrapFullHtml(const std::string& tableHtml, int imgW = 0, int 
                             size_t hErase = clean.find("height:", tdStyleStart);
                             if (hErase != std::string::npos && hErase < trEnd) {
                                 size_t hEnd = hErase;
-                                while (hEnd < clean.size() && clean[hEnd] != ';' && clean[hEnd] != '\'') hEnd++;
-                                if (hEnd < clean.size() && clean[hEnd] == ';') hEnd++;
+                                while (hEnd < clean.size() && clean[hEnd] != ';' &&
+                                       clean[hEnd] != '\'')
+                                    hEnd++;
+                                if (hEnd < clean.size() && clean[hEnd] == ';')
+                                    hEnd++;
                                 clean.erase(hErase, hEnd - hErase);
                             }
                         }
@@ -553,11 +577,14 @@ static std::string wrapFullHtml(const std::string& tableHtml, int imgW = 0, int 
     int totalW = imgW > 0 ? imgW : 720;
     int totalH = imgH > 0 ? imgH : 900;
 
-    std::string result = "<!DOCTYPE html>\n<html>\n<head><meta charset=\"UTF-8\">\n"
+    std::string result =
+        "<!DOCTYPE html>\n<html>\n<head><meta charset=\"UTF-8\">\n"
         "<style>\n"
         "html, body { margin:0; padding:0; width:100vw; height:100vh; display:flex; "
         "justify-content:center; align-items:center; box-sizing:border-box; }\n"
-        ".table-wrap { aspect-ratio:" + std::to_string(totalW) + "/" + std::to_string(totalH) + "; "
+        ".table-wrap { aspect-ratio:" +
+        std::to_string(totalW) + "/" + std::to_string(totalH) +
+        "; "
         "max-width:100%; max-height:100%; }\n"
         "table { border-collapse:collapse; table-layout:auto; width:100%; height:100%; }\n"
         "td { border:1px solid black; padding:8px; text-align:left; }\n"
@@ -568,17 +595,16 @@ static std::string wrapFullHtml(const std::string& tableHtml, int imgW = 0, int 
     return result;
 }
 
-_QM_OCR_API void
-OcrSetTableMode(OCR_HANDLE handle, int mode) {
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+_QM_OCR_API void OcrSetTableMode(OCR_HANDLE handle, int mode) {
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj)
         return;
     pOcrObj->tableMode = mode;
 }
 
-_QM_OCR_API OCR_BOOL
-OcrDetectTable(OCR_HANDLE handle, const char *imgPath, const char *imgName, OCR_PARAM *pParam) try {
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+_QM_OCR_API OCR_BOOL OcrDetectTable(OCR_HANDLE handle, const char *imgPath, const char *imgName,
+                                    OCR_PARAM *pParam) try {
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj)
         return FALSE;
     clearTableResult(pOcrObj);
@@ -595,28 +621,28 @@ OcrDetectTable(OCR_HANDLE handle, const char *imgPath, const char *imgName, OCR_
     if (pOcrObj->tableMode == 1) {
         // img2table 纯 OpenCV 模式
         auto tblResult = table::extractBorderedTables(img);
-        OcrResult ocrResult = pOcrObj->OcrObj.detect(img, Param.padding, Param.maxSideLen,
-                                                     Param.boxScoreThresh, Param.boxThresh, Param.unClipRatio,
-                                                     Param.doAngle != 0);
-        std::string html = buildTableHtml(tblResult.tables, ocrResult.textBlocks, &pOcrObj->tableCells);
+        OcrResult ocrResult =
+            pOcrObj->OcrObj.detect(img, Param.padding, Param.maxSideLen, Param.boxScoreThresh,
+                                   Param.boxThresh, Param.unClipRatio, Param.doAngle != 0);
+        std::string html =
+            buildTableHtml(tblResult.tables, ocrResult.textBlocks, &pOcrObj->tableCells);
         pOcrObj->tableResult.htmlStructure = html;
         pOcrObj->tableResult.structureScore = 0.0f;
         pOcrObj->tableResult.ocrText = ocrResult.strRes;
         pOcrObj->tableStrRes = wrapFullHtml(html, img.cols, img.rows);
     } else {
         // ONNX mode (tableMode=1 或默认)
-        pOcrObj->tableResult = pOcrObj->OcrObj.detectTable(img, Param.padding, Param.maxSideLen,
-                                                           Param.boxScoreThresh, Param.boxThresh, Param.unClipRatio,
-                                                           Param.doAngle != 0);
+        pOcrObj->tableResult =
+            pOcrObj->OcrObj.detectTable(img, Param.padding, Param.maxSideLen, Param.boxScoreThresh,
+                                        Param.boxThresh, Param.unClipRatio, Param.doAngle != 0);
         for (size_t bi = 0; bi < pOcrObj->tableResult.cellBoxes.size(); bi++) {
-            const std::vector<int>& box = pOcrObj->tableResult.cellBoxes[bi];
+            const std::vector<int> &box = pOcrObj->tableResult.cellBoxes[bi];
             if (box.size() >= 8) {
                 int xs[4] = {box[0], box[2], box[4], box[6]};
                 int ys[4] = {box[1], box[3], box[5], box[7]};
-                pOcrObj->tableCells.push_back({
-                    *std::min_element(xs, xs+4), *std::min_element(ys, ys+4),
-                    *std::max_element(xs, xs+4), *std::max_element(ys, ys+4)
-                });
+                pOcrObj->tableCells.push_back(
+                    {*std::min_element(xs, xs + 4), *std::min_element(ys, ys + 4),
+                     *std::max_element(xs, xs + 4), *std::max_element(ys, ys + 4)});
             }
         }
         pOcrObj->tableStrRes = wrapFullHtml(pOcrObj->tableResult.htmlStructure, img.cols, img.rows);
@@ -627,9 +653,9 @@ OcrDetectTable(OCR_HANDLE handle, const char *imgPath, const char *imgName, OCR_
     return FALSE;
 }
 
-_QM_OCR_API OCR_BOOL
-OcrDetectTableMem(OCR_HANDLE handle, const unsigned char *imgData, int imgSize, OCR_PARAM *pParam) try {
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+_QM_OCR_API OCR_BOOL OcrDetectTableMem(OCR_HANDLE handle, const unsigned char *imgData, int imgSize,
+                                       OCR_PARAM *pParam) try {
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj)
         return FALSE;
     clearTableResult(pOcrObj);
@@ -650,28 +676,28 @@ OcrDetectTableMem(OCR_HANDLE handle, const unsigned char *imgData, int imgSize, 
     if (pOcrObj->tableMode == 1) {
         // img2table 纯 OpenCV 模式
         auto tblResult = table::extractBorderedTables(img);
-        OcrResult ocrResult = pOcrObj->OcrObj.detect(img, Param.padding, Param.maxSideLen,
-                                                     Param.boxScoreThresh, Param.boxThresh, Param.unClipRatio,
-                                                     Param.doAngle != 0);
-        std::string html = buildTableHtml(tblResult.tables, ocrResult.textBlocks, &pOcrObj->tableCells);
+        OcrResult ocrResult =
+            pOcrObj->OcrObj.detect(img, Param.padding, Param.maxSideLen, Param.boxScoreThresh,
+                                   Param.boxThresh, Param.unClipRatio, Param.doAngle != 0);
+        std::string html =
+            buildTableHtml(tblResult.tables, ocrResult.textBlocks, &pOcrObj->tableCells);
         pOcrObj->tableResult.htmlStructure = html;
         pOcrObj->tableResult.structureScore = 0.0f;
         pOcrObj->tableResult.ocrText = ocrResult.strRes;
         pOcrObj->tableStrRes = wrapFullHtml(html, img.cols, img.rows);
     } else {
         // ONNX mode (tableMode=0 SLANet 或默认)
-        pOcrObj->tableResult = pOcrObj->OcrObj.detectTable(img, Param.padding, Param.maxSideLen,
-                                                           Param.boxScoreThresh, Param.boxThresh, Param.unClipRatio,
-                                                           Param.doAngle != 0);
+        pOcrObj->tableResult =
+            pOcrObj->OcrObj.detectTable(img, Param.padding, Param.maxSideLen, Param.boxScoreThresh,
+                                        Param.boxThresh, Param.unClipRatio, Param.doAngle != 0);
         for (size_t bi = 0; bi < pOcrObj->tableResult.cellBoxes.size(); bi++) {
-            const std::vector<int>& box = pOcrObj->tableResult.cellBoxes[bi];
+            const std::vector<int> &box = pOcrObj->tableResult.cellBoxes[bi];
             if (box.size() >= 8) {
                 int xs[4] = {box[0], box[2], box[4], box[6]};
                 int ys[4] = {box[1], box[3], box[5], box[7]};
-                pOcrObj->tableCells.push_back({
-                    *std::min_element(xs, xs+4), *std::min_element(ys, ys+4),
-                    *std::max_element(xs, xs+4), *std::max_element(ys, ys+4)
-                });
+                pOcrObj->tableCells.push_back(
+                    {*std::min_element(xs, xs + 4), *std::min_element(ys, ys + 4),
+                     *std::max_element(xs, xs + 4), *std::max_element(ys, ys + 4)});
             }
         }
         pOcrObj->tableStrRes = wrapFullHtml(pOcrObj->tableResult.htmlStructure, img.cols, img.rows);
@@ -683,14 +709,14 @@ OcrDetectTableMem(OCR_HANDLE handle, const unsigned char *imgData, int imgSize, 
 }
 
 _QM_OCR_API int OcrGetTableLen(OCR_HANDLE handle) {
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj)
         return 0;
     return (int)pOcrObj->tableStrRes.size() + 1;
 }
 
 _QM_OCR_API int OcrGetTableResult(OCR_HANDLE handle, char *szBuf, int nLen) {
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj)
         return 0;
 
@@ -706,7 +732,7 @@ _QM_OCR_API int OcrGetTableResultMem(OCR_HANDLE handle, char **szBuf) {
     if (!szBuf)
         return 0;
     *szBuf = nullptr;
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj)
         return 0;
 
@@ -722,14 +748,14 @@ _QM_OCR_API int OcrGetTableResultMem(OCR_HANDLE handle, char **szBuf) {
 }
 
 _QM_OCR_API float OcrGetTableStructureScore(OCR_HANDLE handle) {
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj)
         return 0.0f;
     return pOcrObj->tableResult.structureScore;
 }
 
 _QM_OCR_API int OcrGetTableOcrText(OCR_HANDLE handle, char *szBuf, int nLen) {
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj)
         return 0;
 
@@ -742,21 +768,22 @@ _QM_OCR_API int OcrGetTableOcrText(OCR_HANDLE handle, char *szBuf, int nLen) {
 }
 
 _QM_OCR_API int OcrGetTableCellCount(OCR_HANDLE handle) {
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj)
         return 0;
     return (int)pOcrObj->tableCells.size();
 }
 
 _QM_OCR_API int OcrGetTableCell(OCR_HANDLE handle, int index, int *x1, int *y1, int *x2, int *y2) {
-    OCR_OBJ *pOcrObj = (OCR_OBJ *) handle;
+    OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj || index < 0 || index >= (int)pOcrObj->tableCells.size())
         return 0;
-    auto& c = pOcrObj->tableCells[index];
-    *x1 = c[0]; *y1 = c[1]; *x2 = c[2]; *y2 = c[3];
+    auto &c = pOcrObj->tableCells[index];
+    *x1 = c[0];
+    *y1 = c[1];
+    *x2 = c[2];
+    *y2 = c[3];
     return 1;
 }
-
 };
 #endif
-

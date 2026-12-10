@@ -1,11 +1,14 @@
 """Download the pinned ONNX models used by the small/medium CI builds."""
+
 import argparse
-from pathlib import Path
+import shutil
+import sys
 import time
-from urllib.request import urlretrieve
+from http.client import HTTPException
+from pathlib import Path
+from urllib.request import urlopen
 
-from build import MODEL_VERSIONS, CLS_MODEL, TABLE_MODEL, TABLE_CONFIG
-
+from build import CLS_MODEL, MODEL_VERSIONS, TABLE_CONFIG, TABLE_MODEL
 
 REVISIONS = {
     "PP-OCRv6_small_det_onnx": "28fe5895c24fd108c19eb3e8479f4ab385fbfc62",
@@ -23,21 +26,24 @@ def download(url, destination):
     for attempt in range(3):
         try:
             print(f"Downloading {destination.name}", flush=True)
-            urlretrieve(url, partial)
-            if partial.stat().st_size == 0:
-                raise ValueError(f"Empty model download: {url}")
+            with urlopen(url, timeout=60) as response, partial.open("wb") as output:
+                shutil.copyfileobj(response, output)
+                expected = response.headers.get("Content-Length")
+            size = partial.stat().st_size
+            if size == 0 or (expected is not None and size != int(expected)):
+                raise ValueError(f"Incomplete model download: {url}")
             partial.replace(destination)
             return
-        except Exception:
+        except (OSError, HTTPException, ValueError):
             partial.unlink(missing_ok=True)
             if attempt == 2:
                 raise
-            time.sleep(2 ** attempt)
+            time.sleep(2**attempt)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("variant", choices=("small", "medium"))
+    parser.add_argument("variant", choices=tuple(MODEL_VERSIONS))
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1] / "models"
     config = MODEL_VERSIONS[args.variant]
@@ -54,4 +60,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (OSError, HTTPException, ValueError) as error:
+        sys.exit(str(error))

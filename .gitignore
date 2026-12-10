@@ -18,6 +18,7 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+.ruff_cache/
 
 # IDE and generated projects
 .vs/

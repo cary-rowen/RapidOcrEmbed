@@ -35,7 +35,7 @@ void DbNet::initModel(const std::string &pathStr) {
 }
 
 #ifdef __EMBEDDED_MODELS__
-void DbNet::initModel(const unsigned char* modelData, size_t modelSize) {
+void DbNet::initModel(const unsigned char *modelData, size_t modelSize) {
     printf("DbNet: Loading embedded model, size=%zu bytes\n", modelSize);
     net = MNN::Interpreter::createFromBuffer(modelData, modelSize);
     if (!net) {
@@ -60,8 +60,7 @@ std::vector<TextBox> findRsBoxes(const cv::Mat &predMat, const cv::Mat &dilateMa
     std::vector<std::vector<cv::Point>> contours;
     std::vector<cv::Vec4i> hierarchy;
 
-    cv::findContours(dilateMat, contours, hierarchy, cv::RETR_LIST,
-                     cv::CHAIN_APPROX_SIMPLE);
+    cv::findContours(dilateMat, contours, hierarchy, cv::RETR_LIST, cv::CHAIN_APPROX_SIMPLE);
 
     size_t numContours = contours.size() >= maxCandidates ? maxCandidates : contours.size();
 
@@ -95,7 +94,7 @@ std::vector<TextBox> findRsBoxes(const cv::Mat &predMat, const cv::Mat &dilateMa
 
         std::vector<cv::Point> intClipMinBoxes;
 
-        for (auto &clipMinBox: clipMinBoxes) {
+        for (auto &clipMinBox : clipMinBoxes) {
             float x = clipMinBox.x / s.ratioWidth;
             float y = clipMinBox.y / s.ratioHeight;
             int ptX = (std::min)((std::max)(int(x), 0), s.srcWidth - 1);
@@ -109,11 +108,12 @@ std::vector<TextBox> findRsBoxes(const cv::Mat &predMat, const cv::Mat &dilateMa
     return rsBoxes;
 }
 
-std::vector<TextBox>
-DbNet::getTextBoxes(cv::Mat &src, ScaleParam &s, float boxScoreThresh, float boxThresh, float unClipRatio) {
+std::vector<TextBox> DbNet::getTextBoxes(cv::Mat &src, ScaleParam &s, float boxScoreThresh,
+                                         float boxThresh, float unClipRatio) {
     cv::Mat srcResize;
     resize(src, srcResize, cv::Size(s.dstWidth, s.dstHeight));
-    std::vector<float> inputTensorValues = substractMeanNormalize(srcResize, meanValues, normValues);
+    std::vector<float> inputTensorValues =
+        substractMeanNormalize(srcResize, meanValues, normValues);
 
     // Resize input tensor
     MNN::Tensor *input = net->getSessionInput(session, nullptr);
@@ -121,7 +121,8 @@ DbNet::getTextBoxes(cv::Mat &src, ScaleParam &s, float boxScoreThresh, float box
     net->resizeSession(session);
 
     // Copy data to input tensor
-    ::memcpy(input->host<float>(), inputTensorValues.data(), inputTensorValues.size() * sizeof(float));
+    ::memcpy(input->host<float>(), inputTensorValues.data(),
+             inputTensorValues.size() * sizeof(float));
 
     // Run inference
     net->runSession(session);
@@ -142,11 +143,11 @@ DbNet::getTextBoxes(cv::Mat &src, ScaleParam &s, float boxScoreThresh, float box
 
     for (int i = 0; i < (int)area; i++) {
         predData[i] = float(outputData[i]);
-        cbufData[i] = (unsigned char) ((outputData[i]) * 255);
+        cbufData[i] = (unsigned char)((outputData[i]) * 255);
     }
 
-    cv::Mat predMat(outHeight, outWidth, CV_32F, (float *) predData.data());
-    cv::Mat cBufMat(outHeight, outWidth, CV_8UC1, (unsigned char *) cbufData.data());
+    cv::Mat predMat(outHeight, outWidth, CV_32F, (float *)predData.data());
+    cv::Mat cBufMat(outHeight, outWidth, CV_8UC1, (unsigned char *)cbufData.data());
 
     //-----boxThresh-----
     const double maxValue = 255;

@@ -27,7 +27,8 @@ void TableNet::setGpuIndex(int gpuIndex) {
         cuda_options.device_id = gpuIndex;
         cuda_options.arena_extend_strategy = 0;
         cuda_options.gpu_mem_limit = 2 * 1024 * 1024 * 1024;
-        cuda_options.cudnn_conv_algo_search = OrtCudnnConvAlgoSearch::OrtCudnnConvAlgoSearchExhaustive;
+        cuda_options.cudnn_conv_algo_search =
+            OrtCudnnConvAlgoSearch::OrtCudnnConvAlgoSearchExhaustive;
         cuda_options.do_copy_in_default_stream = 1;
         sessionOptions.AppendExecutionProvider_CUDA(cuda_options);
     }
@@ -50,7 +51,7 @@ void TableNet::initModel(const std::string &pathStr) {
 }
 
 #ifdef __EMBEDDED_MODELS__
-void TableNet::initModel(const unsigned char* modelData, size_t modelSize) {
+void TableNet::initModel(const unsigned char *modelData, size_t modelSize) {
     // 从嵌入内存加载 ONNX 模型
     if (!modelData || !modelSize) {
         throw std::invalid_argument("Empty table model");
@@ -83,7 +84,8 @@ void TableNet::loadDict(const std::string &dictPath) {
         }
     }
     file.close();
-    if (nextDict.empty()) throw std::runtime_error("TableNet: Empty dictionary");
+    if (nextDict.empty())
+        throw std::runtime_error("TableNet: Empty dictionary");
     charDict.swap(nextDict);
     fprintf(stderr, "[TableNet] loadDict: %d entries loaded\n", (int)charDict.size());
     for (int i = 0; i < (int)charDict.size(); i++) {
@@ -92,10 +94,11 @@ void TableNet::loadDict(const std::string &dictPath) {
 }
 
 #ifdef __EMBEDDED_MODELS__
-void TableNet::loadDict(const unsigned char* dictData, size_t dictSize) {
-    if (!dictData || !dictSize) throw std::invalid_argument("Empty table dictionary");
+void TableNet::loadDict(const unsigned char *dictData, size_t dictSize) {
+    if (!dictData || !dictSize)
+        throw std::invalid_argument("Empty table dictionary");
     std::vector<std::string> nextDict;
-    std::string dictStr(reinterpret_cast<const char*>(dictData), dictSize);
+    std::string dictStr(reinterpret_cast<const char *>(dictData), dictSize);
     std::istringstream iss(dictStr);
     std::string line;
     while (std::getline(iss, line)) {
@@ -106,13 +109,13 @@ void TableNet::loadDict(const unsigned char* dictData, size_t dictSize) {
             nextDict.push_back(line);
         }
     }
-    if (nextDict.empty()) throw std::runtime_error("TableNet: Empty dictionary");
+    if (nextDict.empty())
+        throw std::runtime_error("TableNet: Empty dictionary");
     charDict.swap(nextDict);
 }
 #endif
 
-TableResult TableNet::decodeOutput(std::vector<Ort::Value> &outputs,
-                                   int origWidth, int origHeight,
+TableResult TableNet::decodeOutput(std::vector<Ort::Value> &outputs, int origWidth, int origHeight,
                                    int resizedWidth, int resizedHeight) {
     TableResult result;
     result.structureScore = 0.0f;
@@ -121,8 +124,8 @@ TableResult TableNet::decodeOutput(std::vector<Ort::Value> &outputs,
         return result;
     }
 
-    float* sData = nullptr;
-    float* bData = nullptr;
+    float *sData = nullptr;
+    float *bData = nullptr;
     int seqLen = 0;
     int numCls = 0;
 
@@ -146,7 +149,8 @@ TableResult TableNet::decodeOutput(std::vector<Ort::Value> &outputs,
     int sosIdx = 0;
     int eosIdx = (int)fullDict.size() - 1;
 
-    fprintf(stderr, "[TableNet] dict size=%d, seqLen=%d, numCls=%d\n", (int)fullDict.size(), seqLen, numCls);
+    fprintf(stderr, "[TableNet] dict size=%d, seqLen=%d, numCls=%d\n", (int)fullDict.size(), seqLen,
+            numCls);
     fprintf(stderr, "[TableNet] fullDict: ");
     for (int i = 0; i < (int)fullDict.size(); i++) {
         fprintf(stderr, "[%d]=%s ", i, fullDict[i].c_str());
@@ -166,8 +170,10 @@ TableResult TableNet::decodeOutput(std::vector<Ort::Value> &outputs,
                 maxIdx = j;
             }
         }
-        if (i > 0 && maxIdx == eosIdx) break;
-        if (maxIdx == sosIdx || maxIdx == eosIdx) continue;
+        if (i > 0 && maxIdx == eosIdx)
+            break;
+        if (maxIdx == sosIdx || maxIdx == eosIdx)
+            continue;
         if (maxIdx < (int)fullDict.size()) {
             structureList.push_back(fullDict[maxIdx]);
             scoreList.push_back(maxVal);
@@ -180,7 +186,8 @@ TableResult TableNet::decodeOutput(std::vector<Ort::Value> &outputs,
     }
 
     if (!scoreList.empty()) {
-        result.structureScore = std::accumulate(scoreList.begin(), scoreList.end(), 0.0f) / scoreList.size();
+        result.structureScore =
+            std::accumulate(scoreList.begin(), scoreList.end(), 0.0f) / scoreList.size();
     }
 
     // Reassemble tokens into uniform HTML with <td></td> placeholders for ALL cells.
@@ -200,7 +207,10 @@ TableResult TableNet::decodeOutput(std::vector<Ort::Value> &outputs,
                 while (j < structureList.size()) {
                     std::string nxt = structureList[j];
                     nxt.erase(std::remove_if(nxt.begin(), nxt.end(), ::isspace), nxt.end());
-                    if (nxt == ">") { j++; break; }
+                    if (nxt == ">") {
+                        j++;
+                        break;
+                    }
                     j++;
                 }
                 i = j - 1;
@@ -222,7 +232,8 @@ TableResult TableNet::decodeOutput(std::vector<Ort::Value> &outputs,
 
     result.htmlStructure = html;
 
-    fprintf(stderr, "[TableNet] outputs.size()=%d, bData=%p, sData=%p\n", (int)outputs.size(), (void*)bData, (void*)sData);
+    fprintf(stderr, "[TableNet] outputs.size()=%d, bData=%p, sData=%p\n", (int)outputs.size(),
+            (void *)bData, (void *)sData);
 
     if (bData != nullptr) {
         std::string tdToken = "<td>";
@@ -241,14 +252,16 @@ TableResult TableNet::decodeOutput(std::vector<Ort::Value> &outputs,
                     maxIdx = j;
                 }
             }
-        if (maxIdx < (int)fullDict.size()) {
-            std::string token = fullDict[maxIdx];
-            if (i < 5 || token.find("td") != std::string::npos) {
-                fprintf(stderr, "  bbox_scan[%d] idx=%d token='%s' cmp_td=%d cmp_span=%d cmp_empty=%d\n",
-                    i, maxIdx, token.c_str(),
-                    (int)(token == tdToken), (int)(token == tdSpanToken), (int)(token == tdEmptyToken));
-            }
-            if (token == tdToken || token == tdSpanToken || token == tdEmptyToken) {
+            if (maxIdx < (int)fullDict.size()) {
+                std::string token = fullDict[maxIdx];
+                if (i < 5 || token.find("td") != std::string::npos) {
+                    fprintf(
+                        stderr,
+                        "  bbox_scan[%d] idx=%d token='%s' cmp_td=%d cmp_span=%d cmp_empty=%d\n", i,
+                        maxIdx, token.c_str(), (int)(token == tdToken), (int)(token == tdSpanToken),
+                        (int)(token == tdEmptyToken));
+                }
+                if (token == tdToken || token == tdSpanToken || token == tdEmptyToken) {
                     std::vector<int> bbox(8);
                     int maxDim = std::max(origWidth, origHeight);
                     for (int k = 0; k < 8; k++) {
@@ -257,7 +270,8 @@ TableResult TableNet::decodeOutput(std::vector<Ort::Value> &outputs,
                     result.cellBoxes.push_back(bbox);
 
                     TableCell cell;
-                    cell.boxPoint = {cv::Point(bbox[0], bbox[1]), cv::Point(bbox[2], bbox[3]), cv::Point(bbox[4], bbox[5]), cv::Point(bbox[6], bbox[7])};
+                    cell.boxPoint = {cv::Point(bbox[0], bbox[1]), cv::Point(bbox[2], bbox[3]),
+                                     cv::Point(bbox[4], bbox[5]), cv::Point(bbox[6], bbox[7])};
                     cell.colspan = 1;
                     cell.rowspan = 1;
 
@@ -270,19 +284,26 @@ TableResult TableNet::decodeOutput(std::vector<Ort::Value> &outputs,
                             float nextVal = sData[j * numCls];
                             for (int k = 1; k < numCls; k++) {
                                 float val = sData[j * numCls + k];
-                                if (val > nextVal) { nextVal = val; nextIdx = k; }
+                                if (val > nextVal) {
+                                    nextVal = val;
+                                    nextIdx = k;
+                                }
                             }
                             if (nextIdx < (int)fullDict.size()) {
                                 std::string nextToken = fullDict[nextIdx];
                                 size_t pos = nextToken.find("colspan=\"");
                                 if (pos != std::string::npos) {
                                     size_t end = nextToken.find("\"", pos + 9);
-                                    if (end != std::string::npos) cell.colspan = std::stoi(nextToken.substr(pos + 9, end - pos - 9));
+                                    if (end != std::string::npos)
+                                        cell.colspan =
+                                            std::stoi(nextToken.substr(pos + 9, end - pos - 9));
                                 }
                                 pos = nextToken.find("rowspan=\"");
                                 if (pos != std::string::npos) {
                                     size_t end = nextToken.find("\"", pos + 9);
-                                    if (end != std::string::npos) cell.rowspan = std::stoi(nextToken.substr(pos + 9, end - pos - 9));
+                                    if (end != std::string::npos)
+                                        cell.rowspan =
+                                            std::stoi(nextToken.substr(pos + 9, end - pos - 9));
                                 }
                             }
                         }
@@ -297,8 +318,10 @@ TableResult TableNet::decodeOutput(std::vector<Ort::Value> &outputs,
 }
 
 TableResult TableNet::recognize(const cv::Mat &src, int pad, int maxSideLen) {
-    if (!isInitialized()) throw std::logic_error("Table model has not been initialized");
-    if (src.empty()) throw std::invalid_argument("Empty table image");
+    if (!isInitialized())
+        throw std::logic_error("Table model has not been initialized");
+    if (src.empty())
+        throw std::invalid_argument("Empty table image");
     int srcWidth = src.cols;
     int srcHeight = src.rows;
 
@@ -342,15 +365,19 @@ TableResult TableNet::recognize(const cv::Mat &src, int pad, int maxSideLen) {
 
     std::array<int64_t, 4> inputShape{1, 3, targetPad, targetPad};
     auto memoryInfo = Ort::MemoryInfo::CreateCpu(OrtDeviceAllocator, OrtMemTypeCPU);
-    Ort::Value inputTensor = Ort::Value::CreateTensor<float>(memoryInfo, paddedValues.data(), paddedValues.size(), inputShape.data(), inputShape.size());
+    Ort::Value inputTensor = Ort::Value::CreateTensor<float>(
+        memoryInfo, paddedValues.data(), paddedValues.size(), inputShape.data(), inputShape.size());
 
-    std::vector<const char*> inputNames;
-    for (auto& ptr : inputNamesPtr) inputNames.push_back(ptr.get());
+    std::vector<const char *> inputNames;
+    for (auto &ptr : inputNamesPtr)
+        inputNames.push_back(ptr.get());
 
-    std::vector<const char*> outputNames;
-    for (auto& ptr : outputNamesPtr) outputNames.push_back(ptr.get());
+    std::vector<const char *> outputNames;
+    for (auto &ptr : outputNamesPtr)
+        outputNames.push_back(ptr.get());
 
-    auto outputs = session->Run(Ort::RunOptions{nullptr}, inputNames.data(), &inputTensor, inputNames.size(), outputNames.data(), outputNames.size());
+    auto outputs = session->Run(Ort::RunOptions{nullptr}, inputNames.data(), &inputTensor,
+                                inputNames.size(), outputNames.data(), outputNames.size());
 
     return decodeOutput(outputs, srcWidth, srcHeight, paddedWidth, paddedHeight);
 }
@@ -360,7 +387,8 @@ static float calcIoU(const float a[4], const float b[4]) {
     float interR = std::min(a[2], b[2]);
     float interT = std::max(a[1], b[1]);
     float interB = std::min(a[3], b[3]);
-    if (interR <= interL || interB <= interT) return 0.0f;
+    if (interR <= interL || interB <= interT)
+        return 0.0f;
     float interArea = (interR - interL) * (interB - interT);
     float aArea = (a[2] - a[0]) * (a[3] - a[1]);
     float bArea = (b[2] - b[0]) * (b[3] - b[1]);
@@ -368,8 +396,8 @@ static float calcIoU(const float a[4], const float b[4]) {
 }
 
 // ----------------------------------------------------------------------------
-// Portions of the following matching logic are derived from MinerU / PaddleOCR,
-// which is licensed under the Apache License, Version 2.0.
+// Portions of the following matching logic are derived from MinerU / PaddleOCR.
+// PaddleOCR uses Apache-2.0; the MinerU reference uses AGPL-3.0. See NOTICE.
 //
 // Original source (MinerU 3.4.0):
 //   mineru/model/table/rec/slanet_plus/matcher.py
@@ -395,7 +423,7 @@ static float calcIoU(const float a[4], const float b[4]) {
 // Each row's column count is computed by summing colspan values of its cells,
 // respecting rowspan from previous rows (which pre-occupy columns).
 // Missing cells are appended as empty <td></td> tags.
-static std::string autoCompleteTableHtml(const std::string& html) {
+static std::string autoCompleteTableHtml(const std::string &html) {
     std::string result = html;
     struct RowInfo {
         size_t trEndPos;   // position of </tr> in result string
@@ -411,18 +439,21 @@ static std::string autoCompleteTableHtml(const std::string& html) {
 
     while (true) {
         size_t trStart = result.find("<tr", pos);
-        if (trStart == std::string::npos) break;
+        if (trStart == std::string::npos)
+            break;
 
         size_t trTagEnd = result.find(">", trStart);
-        if (trTagEnd == std::string::npos) break;
+        if (trTagEnd == std::string::npos)
+            break;
 
         size_t trEnd = result.find("</tr>", trTagEnd);
-        if (trEnd == std::string::npos) break;
+        if (trEnd == std::string::npos)
+            break;
 
         // Decrement active rowspan counters; remove expired ones
         int currentRowspanOffset = 0;
         std::vector<std::pair<int, int>> nextActive;
-        for (auto& rs : activeRowspans) {
+        for (auto &rs : activeRowspans) {
             rs.second--;
             if (rs.second > 0) {
                 nextActive.push_back(rs);
@@ -436,10 +467,12 @@ static std::string autoCompleteTableHtml(const std::string& html) {
         size_t tdPos = trTagEnd + 1;
         while (true) {
             size_t tdStart = result.find("<td", tdPos);
-            if (tdStart == std::string::npos || tdStart >= trEnd) break;
+            if (tdStart == std::string::npos || tdStart >= trEnd)
+                break;
 
             size_t attrEnd = result.find(">", tdStart);
-            if (attrEnd == std::string::npos || attrEnd >= trEnd) break;
+            if (attrEnd == std::string::npos || attrEnd >= trEnd)
+                break;
 
             // Extract colspan and rowspan from the opening <td ...> tag
             int colspan = 1;
@@ -485,7 +518,8 @@ static std::string autoCompleteTableHtml(const std::string& html) {
 
             // Move past </td>
             size_t tdClose = result.find("</td>", tdStart);
-            if (tdClose == std::string::npos || tdClose >= trEnd) break;
+            if (tdClose == std::string::npos || tdClose >= trEnd)
+                break;
             tdPos = tdClose + 5;
         }
 
@@ -496,12 +530,14 @@ static std::string autoCompleteTableHtml(const std::string& html) {
     // Find maximum "effective" column count across all rows
     // effective = rowspanOffset (pre-occupied by previous row's rowspan) + colCount
     int maxEffCols = 0;
-    for (const auto& ri : rowInfo) {
+    for (const auto &ri : rowInfo) {
         int eff = ri.colCount + ri.rowspanOffset;
-        if (eff > maxEffCols) maxEffCols = eff;
+        if (eff > maxEffCols)
+            maxEffCols = eff;
     }
 
-    if (maxEffCols == 0) return result;
+    if (maxEffCols == 0)
+        return result;
 
     // Second pass (reverse order to preserve positions): pad rows with missing cells
     for (int i = (int)rowInfo.size() - 1; i >= 0; i--) {
@@ -513,8 +549,8 @@ static std::string autoCompleteTableHtml(const std::string& html) {
                 padStr += "<td>&nbsp;</td>"; // &nbsp; ensures border renders in Excel
             }
             result.insert(rowInfo[i].trEndPos, padStr);
-            fprintf(stderr, "[TableNet] auto-complete Row[%d]: padded %d cells (%d -> %d)\n",
-                    i, padCount, eff, maxEffCols);
+            fprintf(stderr, "[TableNet] auto-complete Row[%d]: padded %d cells (%d -> %d)\n", i,
+                    padCount, eff, maxEffCols);
         }
     }
 
@@ -528,9 +564,9 @@ static float calcMineruDist(const float a[4], const float b[4]) {
     float dy1 = std::abs(a[1] - b[1]);
     float dx2 = std::abs(a[2] - b[2]);
     float dy2 = std::abs(a[3] - b[3]);
-    float dis  = dx1 + dy1 + dx2 + dy2;
-    float disTL = dx1 + dy1;  // top-left corner diff
-    float disBR = dx2 + dy2;  // bottom-right corner diff
+    float dis = dx1 + dy1 + dx2 + dy2;
+    float disTL = dx1 + dy1; // top-left corner diff
+    float disBR = dx2 + dy2; // bottom-right corner diff
     return dis + std::min(disTL, disBR);
 }
 
@@ -538,15 +574,17 @@ static float calcMineruDist(const float a[4], const float b[4]) {
 // SLANet cell bounding boxes don't form a clean grid (unlike img2table),
 // so we only compute row heights from y-coordinates. Column widths use
 // uniform distribution based on the logical column count from HTML structure.
-static std::string addTableSizes(const std::string& html,
-                                 const std::vector<TableCell>& cells) {
-    if (cells.empty()) return html;
+static std::string addTableSizes(const std::string &html, const std::vector<TableCell> &cells) {
+    if (cells.empty())
+        return html;
 
     // Compute bounding box [x0,y0,x1,y1] for each cell from 8-point boxPoint
-    struct CellBox { float x0, y0, x1, y1; };
+    struct CellBox {
+        float x0, y0, x1, y1;
+    };
     std::vector<CellBox> boxes(cells.size());
     for (size_t i = 0; i < cells.size(); i++) {
-        const auto& pts = cells[i].boxPoint;
+        const auto &pts = cells[i].boxPoint;
         float xs[4], ys[4];
         for (int k = 0; k < 4 && k < (int)pts.size(); k++) {
             xs[k] = (float)pts[k].x;
@@ -570,21 +608,26 @@ static std::string addTableSizes(const std::string& html,
     size_t pos = 0;
     while (pos < html.size()) {
         size_t trS = lower.find("<tr", pos);
-        if (trS == std::string::npos) break;
+        if (trS == std::string::npos)
+            break;
         size_t trTagEnd = html.find('>', trS);
-        if (trTagEnd == std::string::npos) break;
+        if (trTagEnd == std::string::npos)
+            break;
         size_t trE = lower.find("</tr>", trTagEnd);
-        if (trE == std::string::npos) break;
+        if (trE == std::string::npos)
+            break;
 
         // Count <td in this row
         int tdCount = 0;
         size_t tdPos = trTagEnd + 1;
         while (tdPos < trE) {
             size_t tdS = lower.find("<td", tdPos);
-            if (tdS == std::string::npos || tdS >= trE) break;
+            if (tdS == std::string::npos || tdS >= trE)
+                break;
             tdCount++;
             size_t tdClose = lower.find("</td>", tdS);
-            if (tdClose == std::string::npos || tdClose >= trE) break;
+            if (tdClose == std::string::npos || tdClose >= trE)
+                break;
             tdPos = tdClose + 5;
         }
 
@@ -592,7 +635,8 @@ static std::string addTableSizes(const std::string& html,
         pos = trE + 5;
     }
 
-    if (rows.empty()) return html;
+    if (rows.empty())
+        return html;
 
     // Map cells to rows: cells are stored sequentially, each row has tdCount cells
     size_t cellIdx = 0;
@@ -606,12 +650,13 @@ static std::string addTableSizes(const std::string& html,
 
     // Compute total table Y bounds
     float totalY0 = 1e9f, totalY1 = 0;
-    for (auto& b : boxes) {
+    for (auto &b : boxes) {
         totalY0 = std::min(totalY0, b.y0);
         totalY1 = std::max(totalY1, b.y1);
     }
     float totalH = totalY1 - totalY0;
-    if (totalH <= 0) return html;
+    if (totalH <= 0)
+        return html;
 
     // Compute row heights as percentages
     std::vector<double> rowPcts(rows.size(), 0);
@@ -629,20 +674,23 @@ static std::string addTableSizes(const std::string& html,
 
     // Normalize rowPcts to sum to exactly 100%
     double sum = 0;
-    for (double p : rowPcts) sum += p;
+    for (double p : rowPcts)
+        sum += p;
     if (sum > 0) {
-        for (double& p : rowPcts) p = p / sum * 100.0;
+        for (double &p : rowPcts)
+            p = p / sum * 100.0;
     }
 
     // Find max logical column count (sum of colspan per row)
     int maxCols = 0;
-    for (auto& r : rows) {
+    for (auto &r : rows) {
         int c = 0;
         size_t tdPos = html.find('>', r.trStart) + 1;
         size_t trEnd = lower.find("</tr>", r.trStart);
         while (tdPos < trEnd) {
             size_t tdS = lower.find("<td", tdPos);
-            if (tdS == std::string::npos || tdS >= trEnd) break;
+            if (tdS == std::string::npos || tdS >= trEnd)
+                break;
             size_t tdTagEnd = html.find('>', tdS);
             std::string tdTag = html.substr(tdS, tdTagEnd - tdS);
             // Parse colspan
@@ -659,12 +707,15 @@ static std::string addTableSizes(const std::string& html,
             }
             c += colspan;
             size_t tdClose = lower.find("</td>", tdS);
-            if (tdClose == std::string::npos || tdClose >= trEnd) break;
+            if (tdClose == std::string::npos || tdClose >= trEnd)
+                break;
             tdPos = tdClose + 5;
         }
-        if (c > maxCols) maxCols = c;
+        if (c > maxCols)
+            maxCols = c;
     }
-    if (maxCols <= 0) maxCols = 1;
+    if (maxCols <= 0)
+        maxCols = 1;
 
     // Build modified HTML
     std::string result = html;
@@ -675,7 +726,7 @@ static std::string addTableSizes(const std::string& html,
         size_t tableEnd = result.find('>', tableTag);
         if (tableEnd != std::string::npos) {
             result.replace(tableTag, tableEnd - tableTag + 1,
-                "<table style='table-layout:fixed;width:100%'>");
+                           "<table style='table-layout:fixed;width:100%'>");
         }
     }
 
@@ -703,7 +754,8 @@ static std::string addTableSizes(const std::string& html,
         size_t sp = 0;
         while (sp < result.size()) {
             size_t found = lowerR.find("<tr", sp);
-            if (found == std::string::npos) break;
+            if (found == std::string::npos)
+                break;
             trPositions.push_back(found);
             sp = found + 3;
         }
@@ -714,7 +766,8 @@ static std::string addTableSizes(const std::string& html,
     for (int ri = numRowsToUse - 1; ri >= 0; ri--) {
         size_t trS = trPositions[ri];
         size_t trTagEnd = result.find('>', trS);
-        if (trTagEnd == std::string::npos) continue;
+        if (trTagEnd == std::string::npos)
+            continue;
 
         char buf[32];
         snprintf(buf, sizeof(buf), "%.2f", rowPcts[ri]);
@@ -742,10 +795,10 @@ void TableNet::fillCellTexts(TableResult &result, const std::vector<TextBlock> &
         const auto &b8 = result.cellBoxes[i];
         float xs[4] = {(float)b8[0], (float)b8[2], (float)b8[4], (float)b8[6]};
         float ys[4] = {(float)b8[1], (float)b8[3], (float)b8[5], (float)b8[7]};
-        cellBBox4[i*4+0] = *std::min_element(xs, xs+4);
-        cellBBox4[i*4+1] = *std::min_element(ys, ys+4);
-        cellBBox4[i*4+2] = *std::max_element(xs, xs+4);
-        cellBBox4[i*4+3] = *std::max_element(ys, ys+4);
+        cellBBox4[i * 4 + 0] = *std::min_element(xs, xs + 4);
+        cellBBox4[i * 4 + 1] = *std::min_element(ys, ys + 4);
+        cellBBox4[i * 4 + 2] = *std::max_element(xs, xs + 4);
+        cellBBox4[i * 4 + 3] = *std::max_element(ys, ys + 4);
     }
 
     // Convert OCR boxes to [x0,y0,x1,y1]
@@ -754,10 +807,10 @@ void TableNet::fillCellTexts(TableResult &result, const std::vector<TextBlock> &
         const auto &pts = ocrBlocks[i].boxPoint;
         float xs[4] = {(float)pts[0].x, (float)pts[1].x, (float)pts[2].x, (float)pts[3].x};
         float ys[4] = {(float)pts[0].y, (float)pts[1].y, (float)pts[2].y, (float)pts[3].y};
-        ocrBBox4[i*4+0] = *std::min_element(xs, xs+4);
-        ocrBBox4[i*4+1] = *std::min_element(ys, ys+4);
-        ocrBBox4[i*4+2] = *std::max_element(xs, xs+4);
-        ocrBBox4[i*4+3] = *std::max_element(ys, ys+4);
+        ocrBBox4[i * 4 + 0] = *std::min_element(xs, xs + 4);
+        ocrBBox4[i * 4 + 1] = *std::min_element(ys, ys + 4);
+        ocrBBox4[i * 4 + 2] = *std::max_element(xs, xs + 4);
+        ocrBBox4[i * 4 + 3] = *std::max_element(ys, ys + 4);
     }
 
     // Ported from MinerU TableMatch._filter_ocr_result() (matcher.py:288-297).
@@ -766,17 +819,18 @@ void TableNet::fillCellTexts(TableResult &result, const std::vector<TextBlock> &
     for (int ci = 0; ci < numCells; ci++) {
         tableTop = std::min(tableTop, cellBBox4[ci * 4 + 1]);
     }
-    std::vector<int> ocrIndexMap;  // maps filtered index -> original ocrBlocks index
+    std::vector<int> ocrIndexMap; // maps filtered index -> original ocrBlocks index
     std::vector<float> filteredOcrBBox4;
     for (int oi = 0; oi < numOcr; oi++) {
-        float ocrBottom = ocrBBox4[oi * 4 + 3];  // max y = bottom
-        if (ocrBottom < tableTop) continue;  // entirely above table
+        float ocrBottom = ocrBBox4[oi * 4 + 3]; // max y = bottom
+        if (ocrBottom < tableTop)
+            continue; // entirely above table
         filteredOcrBBox4.insert(filteredOcrBBox4.end(), &ocrBBox4[oi * 4], &ocrBBox4[oi * 4 + 4]);
         ocrIndexMap.push_back(oi);
     }
     int numFilteredOcr = (int)ocrIndexMap.size();
-    fprintf(stderr, "[TableNet] filter_ocr_result: %d -> %d (tableTop=%.0f)\n",
-            numOcr, numFilteredOcr, tableTop);
+    fprintf(stderr, "[TableNet] filter_ocr_result: %d -> %d (tableTop=%.0f)\n", numOcr,
+            numFilteredOcr, tableTop);
 
     // Ported from MinerU TableMatch.match_result() + _select_best_cell_indices()
     // (matcher.py:132-159, matcher_utils.py:105-117).
@@ -805,11 +859,11 @@ void TableNet::fillCellTexts(TableResult &result, const std::vector<TextBlock> &
         int oi = ocrIndexMap[foi];
         if (bestCell >= 0) {
             cellToOcr[bestCell].push_back(oi);
-            fprintf(stderr, "  OCR[%d] '%s' -> Cell[%d] iou=%.4f dist=%.1f\n",
-                    oi, ocrBlocks[oi].text.c_str(), bestCell, bestIou, bestDist);
+            fprintf(stderr, "  OCR[%d] '%s' -> Cell[%d] iou=%.4f dist=%.1f\n", oi,
+                    ocrBlocks[oi].text.c_str(), bestCell, bestIou, bestDist);
         } else {
-            fprintf(stderr, "  OCR[%d] '%s' -> NO MATCH (no IoU > 1e-8)\n",
-                    oi, ocrBlocks[oi].text.c_str());
+            fprintf(stderr, "  OCR[%d] '%s' -> NO MATCH (no IoU > 1e-8)\n", oi,
+                    ocrBlocks[oi].text.c_str());
         }
     }
 
@@ -817,7 +871,8 @@ void TableNet::fillCellTexts(TableResult &result, const std::vector<TextBlock> &
     std::vector<std::string> cellTexts(numCells);
     for (int ci = 0; ci < numCells; ci++) {
         for (int oi : cellToOcr[ci]) {
-            if (!cellTexts[ci].empty()) cellTexts[ci] += " ";
+            if (!cellTexts[ci].empty())
+                cellTexts[ci] += " ";
             cellTexts[ci] += ocrBlocks[oi].text;
         }
         fprintf(stderr, "  Cell[%d] text='%s'\n", ci, cellTexts[ci].c_str());
@@ -860,5 +915,6 @@ void TableNet::fillCellTexts(TableResult &result, const std::vector<TextBlock> &
     html = addTableSizes(html, result.cells);
 
     result.htmlStructure = html;
-    fprintf(stderr, "[TableNet] fillCellTexts done (auto-completed), HTML size=%d\n", (int)html.size());
+    fprintf(stderr, "[TableNet] fillCellTexts done (auto-completed), HTML size=%d\n",
+            (int)html.size());
 }
