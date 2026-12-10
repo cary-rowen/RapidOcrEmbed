@@ -7,6 +7,7 @@
 
 #ifdef __EMBEDDED_MODELS__
 #include "models/embedded_models.h"
+#include "EmbeddedModel.h"
 #endif
 
 OcrLite::OcrLite() {}
@@ -72,13 +73,16 @@ bool OcrLite::initModels() {
     Logger("--- Init DbNet + AngleNet + CrnnNet (parallel) ---\n");
 
     auto f1 = std::async(std::launch::async, [&]{
-        dbNet.initModel(det_model, det_model_size);
+        auto model = decompressEmbeddedModel(det_model, det_model_size);
+        dbNet.initModel(model.data(), model.size());
     });
     auto f2 = std::async(std::launch::async, [&]{
-        angleNet.initModel(cls_model, cls_model_size);
+        auto model = decompressEmbeddedModel(cls_model, cls_model_size);
+        angleNet.initModel(model.data(), model.size());
     });
     auto f3 = std::async(std::launch::async, [&]{
-        crnnNet.initModel(rec_model, rec_model_size, keys_data, keys_data_size);
+        auto model = decompressEmbeddedModel(rec_model, rec_model_size);
+        crnnNet.initModel(model.data(), model.size(), keys_data, keys_data_size);
     });
     f1.get(); f2.get(); f3.get();
 
@@ -100,7 +104,8 @@ bool OcrLite::initTableModel(const std::string &tableModelPath, const std::strin
 bool OcrLite::initTableModel() {
     Logger("=====Init Embedded Table Model=====\n");
     Logger("--- Init TableNet (embedded) ---\n");
-    tableNet.initModel(table_model, table_model_size);
+    auto model = decompressEmbeddedModel(table_model, table_model_size);
+    tableNet.initModel(model.data(), model.size());
     tableNet.loadDict(table_keys_model, table_keys_model_size);
     Logger("Init Embedded Table Model Success!\n");
     return true;

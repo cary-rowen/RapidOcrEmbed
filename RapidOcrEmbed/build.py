@@ -2,7 +2,7 @@
 """
 RapidOcrMnn 编译脚本
 - 静态 CRT (mt)
-- 嵌入模型到 DLL (OCR: MNN格式, Table: ORT格式)
+- 无损压缩模型并嵌入 DLL (OCR: MNN格式, Table: ONNX格式)
 - CPU 版本
 - Release 编译
 - x64
@@ -22,6 +22,7 @@ import subprocess
 import sys
 import shutil
 import tempfile
+from model_compression import compress_model
 
 # 模型版本配置
 MODEL_VERSIONS = {
@@ -67,6 +68,11 @@ def model_to_header(input_path, output_path, key):
         var_name = "keys_data"
 
     chunk_size = 4096
+
+    if key in ("det", "cls", "rec", "table"):
+        packed_path = os.path.splitext(output_path)[0] + ".bin"
+        compress_model(input_path, packed_path)
+        input_path = packed_path
 
     with open(output_path, 'w', encoding='utf-8') as f:
         if key == 'keys':
@@ -278,7 +284,7 @@ def generate_embedded_models(version, models_dir, output_dir, quant="none"):
     models_header = os.path.join(output_dir, "embedded_models.h")
     with open(models_header, 'w', encoding='utf-8') as f:
         f.write(f'// Auto-generated embedded models header\n')
-        f.write(f'// PP-OCRv6 {version} models: OCR(MNN) + Table(ORT)\n')
+        f.write(f'// PP-OCRv6 {version}: losslessly compressed MNN/ONNX models\n')
         f.write(f'// Include this header to use embedded models\n\n')
         f.write('#ifndef _EMBEDDED_MODELS_H_\n')
         f.write('#define _EMBEDDED_MODELS_H_\n\n')

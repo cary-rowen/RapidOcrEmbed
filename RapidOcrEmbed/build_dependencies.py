@@ -61,6 +61,12 @@ def build(name, workspace, options, jobs, source_subdir="", targets=()):
         shutil.copy2(binary / "Release" / "MNNConvert.exe", prefix / "bin")
     else:
         run("cmake", "--install", binary, "--config", "Release")
+    if name == "opencv":
+        # OpenCV exports its static zlib target, but not the public zlib headers.
+        zlib_include = prefix / "include" / "zlib"
+        zlib_include.mkdir(parents=True, exist_ok=True)
+        for header in ("zlib.h", "zconf.h"):
+            shutil.copy2(source / "3rdparty" / "zlib" / header, zlib_include)
     if name == "onnxruntime":
         # ORT's static package references SafeInt but does not install its headers.
         for header in (binary / "_deps" / "safeint-src").glob("*.hpp"):

@@ -55,6 +55,10 @@ if (OCR_EMBEDDED_MODELS)
     message(STATUS "Embedded models: ON")
     add_definitions(-D__EMBEDDED_MODELS__)
     include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include/models)
+    if (NOT EXISTS "${OCR_DEPS_DIR}/opencv/include/zlib/zlib.h")
+        message(FATAL_ERROR "Rebuild source dependencies to install the zlib headers")
+    endif ()
+    include_directories(SYSTEM "${OCR_DEPS_DIR}/opencv/include/zlib")
     # Add table model embedding
     file(GLOB TABLE_MODEL_HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/include/models/model_table*.h)
     if (TABLE_MODEL_HEADERS)
@@ -134,6 +138,7 @@ endif ()
 # benchmark
 if (OCR_BENCHMARK AND (OCR_OUTPUT STREQUAL "BIN"))
     add_executable(benchmark benchmark/benchmark.cpp
+            src/EmbeddedModel.cpp
             src/clipper.cpp
             src/CrnnNet.cpp
             src/DbNet.cpp
@@ -154,6 +159,9 @@ if (OCR_BENCHMARK AND (OCR_OUTPUT STREQUAL "BIN"))
 endif ()
 
 if (OCR_OUTPUT STREQUAL "CLIB" AND OCR_EMBEDDED_MODELS)
+    add_executable(embedded_model EXCLUDE_FROM_ALL tests/embedded_model.cpp src/EmbeddedModel.cpp)
+    target_include_directories(embedded_model PRIVATE src)
+    target_link_libraries(embedded_model PRIVATE zlib)
     add_executable(table_lifetime EXCLUDE_FROM_ALL tests/table_lifetime.cpp
             src/TableNet.cpp src/OcrUtils.cpp src/clipper.cpp)
     target_link_libraries(table_lifetime ${MNN_LIB} ${OnnxRuntime_LIBS} ${OpenCV_LIBS})
