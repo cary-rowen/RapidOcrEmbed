@@ -17,7 +17,7 @@
 
 extern "C"
 {
-typedef struct {
+struct OCR_OBJ {
     OcrLite OcrObj;
     std::string strRes;
     OcrResult ocrResult;
@@ -25,7 +25,7 @@ typedef struct {
     std::string tableStrRes;
     int tableMode = 0;  // 0=ONNX(SLANet), 1=img2table-cpp
     std::vector<std::array<int,4>> tableCells;
-} OCR_OBJ;
+};
 
 static void clearOcrResult(OCR_OBJ *obj) {
     if (!obj) return;

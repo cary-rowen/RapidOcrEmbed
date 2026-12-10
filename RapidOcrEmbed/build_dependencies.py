@@ -94,6 +94,10 @@ def main():
     ], args.jobs, targets=("MNN", "MNNConvert"))
     manifest["configure"]["opencv"] = build("opencv", workspace, [
         "-DBUILD_LIST=core,imgproc,imgcodecs", "-DBUILD_WITH_STATIC_CRT=ON",
+        "-DOPENCV_SKIP_CMAKE_ROOT_CONFIG=ON",
+        "-DOPENCV_CONFIG_INSTALL_PATH=lib/cmake/opencv4",
+        # OpenCV otherwise exports unbuilt dependencies of modules outside BUILD_LIST.
+        "-DWITH_PROTOBUF=OFF", "-DWITH_QUIRC=OFF", "-DWITH_ADE=OFF",
         "-DBUILD_TESTS=OFF", "-DBUILD_PERF_TESTS=OFF", "-DBUILD_EXAMPLES=OFF",
         "-DBUILD_opencv_apps=OFF", "-DBUILD_JAVA=OFF", "-DBUILD_opencv_python3=OFF",
         "-DWITH_IPP=OFF", "-DWITH_ITT=OFF", "-DWITH_FFMPEG=OFF", "-DWITH_MSMF=OFF",
