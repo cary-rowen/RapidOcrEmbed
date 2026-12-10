@@ -5,7 +5,7 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
-    branches: [main]
+    branches: [main, build/source-dependencies]
   workflow_dispatch:
 
 permissions:
@@ -102,6 +102,11 @@ jobs:
           if ($imports -match '(?i)(MNN|onnxruntime|opencv|VCRUNTIME|MSVCP|ucrtbase|api-ms-win-crt)[^\s]*\.dll') { throw 'Unexpected external runtime dependency' }
       - name: Check DLL resource lifetimes
         run: python RapidOcrEmbed/tests/dll_lifetime.py dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.dll
+      - name: Verify lossless embedded models
+        run: |
+          cmake --build RapidOcrEmbed/win-CLIB-CPU-x64-${{ matrix.model }}-source --config Release --target embedded_model --parallel 2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python RapidOcrEmbed/tests/model_roundtrip.py RapidOcrEmbed/win-CLIB-CPU-x64-${{ matrix.model }}-source/Release/embedded_model.exe dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.dll ${{ matrix.model }}
       - name: Check recognition dictionary and CTC decoding
         run: |
           cmake --build RapidOcrEmbed/win-CLIB-CPU-x64-${{ matrix.model }}-source --config Release --target crnn_decode --parallel 2
