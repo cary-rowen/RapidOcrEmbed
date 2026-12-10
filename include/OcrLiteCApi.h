@@ -92,12 +92,14 @@ _QM_OCR_API int OcrGetBlockAngle(OCR_HANDLE handle, int index);
 
 _QM_OCR_API float OcrGetBlockAngleScore(OCR_HANDLE handle, int index);
 
+// Applies to the next completed OCR pass (including OCR within table recognition), then resets.
 _QM_OCR_API void OcrSetLayoutStrategy(OCR_HANDLE handle, const char *szStrategy);
 
 _QM_OCR_API int OcrGetLayoutStrategy(OCR_HANDLE handle, char *szBuf, int nLen);
 
 _QM_OCR_API int OcrGetLayoutStrategyCount(void);
 
+// Returns 1 for a valid index. Each optional buffer is truncated to capacity - 1 and NUL-terminated.
 _QM_OCR_API int OcrGetLayoutStrategyInfo(int index, char *szKey, int keyLen, char *szLabel,
                                          int labelLen, char *szDesc, int descLen);
 

@@ -348,61 +348,20 @@ _QM_OCR_API int OcrGetLayoutStrategyCount() { return layoutStrategyCount(); }
 
 _QM_OCR_API int OcrGetLayoutStrategyInfo(int index, char *szKey, int keyLen, char *szLabel,
                                          int labelLen, char *szDesc, int descLen) {
-    int count = layoutStrategyCount();
-    if (index < 0 || index >= count)
+    const auto &strategies = layoutStrategies();
+    if (index < 0 || index >= static_cast<int>(strategies.size()))
         return 0;
-    const char *key = layoutStrategyKey(index);
-    if (szKey && keyLen > 0) {
-        int len = (int)strlen(key);
-        if (len >= keyLen)
-            len = keyLen - 1;
-        strncpy(szKey, key, len);
-        szKey[len] = 0;
-    }
-    if (szLabel && labelLen > 0) {
-        const char *label = "";
-        if (index == 0)
-            label = "Multi-Para";
-        else if (index == 1)
-            label = "Multi-Line";
-        else if (index == 2)
-            label = "Multi-None";
-        else if (index == 3)
-            label = "Single-Para";
-        else if (index == 4)
-            label = "Single-Line";
-        else if (index == 5)
-            label = "Single-None";
-        else if (index == 6)
-            label = "Single-Code";
-        int len = (int)strlen(label);
-        if (len >= labelLen)
-            len = labelLen - 1;
-        strncpy(szLabel, label, len);
-        szLabel[len] = 0;
-    }
-    if (szDesc && descLen > 0) {
-        const char *desc = "";
-        if (index == 0)
-            desc = "Multi-column, merge paragraphs";
-        else if (index == 1)
-            desc = "Multi-column, each line";
-        else if (index == 2)
-            desc = "Multi-column, continuous";
-        else if (index == 3)
-            desc = "Single-column, merge paragraphs";
-        else if (index == 4)
-            desc = "Single-column, each line";
-        else if (index == 5)
-            desc = "Single-column, continuous";
-        else if (index == 6)
-            desc = "Single-column, preserve indent";
-        int len = (int)strlen(desc);
-        if (len >= descLen)
-            len = descLen - 1;
-        strncpy(szDesc, desc, len);
-        szDesc[len] = 0;
-    }
+    const auto &info = strategies[index];
+    auto copy = [](const char *text, char *buffer, int capacity) {
+        if (buffer && capacity > 0) {
+            const size_t length = std::min(std::strlen(text), static_cast<size_t>(capacity - 1));
+            std::memcpy(buffer, text, length);
+            buffer[length] = 0;
+        }
+    };
+    copy(info.key, szKey, keyLen);
+    copy(info.label, szLabel, labelLen);
+    copy(info.description, szDesc, descLen);
     return 1;
 }
 

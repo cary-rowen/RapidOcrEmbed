@@ -27,7 +27,7 @@ const double TBPU_ANGLE_THRESHOLD = 3.0;
 // 段落对齐/行间距对比阈值
 const double TBPU_TH = 1.2;
 
-// 排版策略信息列表 (7 个策略)
+// Layout strategy metadata shared by the native implementation and C API.
 const std::vector<LayoutStrategyInfo> &layoutStrategies() {
     static std::vector<LayoutStrategyInfo> strategies = {
         {"multi_para", "Multi-Para", "Multi-column, merge paragraphs"},

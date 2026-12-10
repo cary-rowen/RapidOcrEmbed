@@ -49,6 +49,27 @@ C 和 C++ 调用者可直接包含此头文件并链接对应的导入库，无�
 `OcrFreeResult` 释放，包括报告文本长度为 0 的分配。这些内存可以在 OCR 句柄销毁后继续使用，
 但必须在卸载 DLL 前释放。
 
+### 排版策略
+
+识别前调用 `OcrSetLayoutStrategy` 设置阅读顺序和分隔方式。
+设置在下一次完成的 OCR 处理中使用后清空，包括表格检测内部的 OCR；
+需要排版的每张图片都应重新设置。空策略保留默认 OCR 顺序，未知的非空键使用 `multi_para`。
+
+| 键 | 排版方式 |
+| --- | --- |
+| `multi_para` | 多栏，按段落合并 |
+| `multi_line` | 多栏，保留分行 |
+| `multi_none` | 多栏，连接文本 |
+| `single_para` | 单栏，按段落合并 |
+| `single_line` | 单栏，保留分行 |
+| `single_none` | 单栏，连接文本 |
+| `single_code` | 单栏，保留代码缩进 |
+| `single_vertical` | 竖排，列从右向左排列 |
+
+`OcrGetLayoutStrategyCount` 和 `OcrGetLayoutStrategyInfo` 可枚举策略键及其中文名称、说明。
+元数据缓冲区可传空指针；正数容量包含 NUL 终止符，容量不足时截断写入。
+应分配足够空间以取得完整的 UTF-8 字符串。
+
 ## 从源码构建
 
 安装 Visual Studio 2022 C++ 工作负载、v143 工具、Windows SDK、Git 和

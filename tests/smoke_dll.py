@@ -74,6 +74,39 @@ def check_output_buffers(dll, handle):
         assert dll.OcrGetTableCell(handle, 0, *[c.byref(value) for value in coords])
 
 
+def check_layout_metadata(dll):
+    dll.OcrGetLayoutStrategyCount.argtypes = []
+    dll.OcrGetLayoutStrategyCount.restype = c.c_int
+    getter = dll.OcrGetLayoutStrategyInfo
+    getter.argtypes = [c.c_int, *([c.c_char_p, c.c_int] * 3)]
+    getter.restype = c.c_int
+    count = dll.OcrGetLayoutStrategyCount()
+    keys = set()
+    for index in range(count):
+        buffers = [c.create_string_buffer(256) for _ in range(3)]
+        assert getter(index, buffers[0], 256, buffers[1], 256, buffers[2], 256)
+        values = [buffer.value for buffer in buffers]
+        assert all(values), "A layout strategy has missing metadata"
+        assert values[0] not in keys, "Duplicate layout key"
+        keys.add(values[0])
+        assert getter(index, None, 256, None, 256, None, 256)
+        for capacity in (-1, 0, 1, 4):
+            small = [c.create_string_buffer(b"!!!!!", 5) for _ in range(3)]
+            assert getter(index, small[0], capacity, small[1], capacity, small[2], capacity)
+            for buffer, value in zip(small, values):
+                expected = (
+                    value[: capacity - 1] + b"\0" + b"!" * (5 - capacity)
+                    if capacity > 0
+                    else b"!!!!!"
+                )
+                assert buffer.raw == expected, "Metadata buffer boundary changed"
+    assert b"single_vertical" in keys, "Vertical layout is missing from enumeration"
+    for index in (-1, count):
+        buffer = c.create_string_buffer(b"!!!!!", 5)
+        assert not getter(index, buffer, 5, buffer, 5, buffer, 5)
+        assert buffer.raw == b"!!!!!"
+
+
 def main():
     root = Path(__file__).resolve().parents[1]
     dll_path = Path(sys.argv[1]).resolve()
@@ -86,6 +119,7 @@ def main():
     exports = set(re.findall(r"_QM_OCR_API\s+\w+\s+(Ocr\w+)\s*\(", header))
     for name in exports:
         getattr(dll, name)
+    check_layout_metadata(dll)
 
     dll.OcrInitEmbedded.argtypes = [c.c_int]
     dll.OcrInitEmbedded.restype = c.c_void_p

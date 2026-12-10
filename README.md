@@ -57,6 +57,29 @@ with `OcrFreeResult`, including an allocation whose reported text length is zero
 These allocations can outlive the OCR handle, but must be freed before unloading
 the DLL.
 
+### Layout strategies
+
+Call `OcrSetLayoutStrategy` before recognition to select reading order and line
+separators. The selection is consumed by the next completed OCR pass, including
+OCR within table detection; set it again for each image that needs it. An empty
+selection keeps the default OCR order. An unknown nonempty key uses `multi_para`.
+
+| Key | Layout |
+| --- | --- |
+| `multi_para` | Multiple columns, grouped into paragraphs |
+| `multi_line` | Multiple columns, separate lines |
+| `multi_none` | Multiple columns, joined text |
+| `single_para` | One column, grouped into paragraphs |
+| `single_line` | One column, separate lines |
+| `single_none` | One column, joined text |
+| `single_code` | One column, preserving code indentation |
+| `single_vertical` | Vertical text, columns ordered right to left |
+
+`OcrGetLayoutStrategyCount` and `OcrGetLayoutStrategyInfo` enumerate the keys and
+their Chinese labels and descriptions. Metadata buffers are optional; positive
+capacities include the NUL terminator, and short buffers receive truncated text.
+Use sufficient space for complete UTF-8 strings.
+
 ## Build from source
 
 Install Visual Studio 2022 with the C++ workload, v143 tools and Windows SDK,
