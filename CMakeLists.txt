@@ -2,19 +2,10 @@ cmake_minimum_required(VERSION 3.24)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 project(RapidOcrOnnx)
 
-set(OCR_OUTPUT "CLIB" CACHE STRING "Build the C API DLL")
-if (NOT OCR_OUTPUT STREQUAL "CLIB")
-    message(FATAL_ERROR "Only CLIB is supported; this repository has no CLI or JNI entry point")
-endif ()
-
 option(OCR_EMBEDDED_MODELS "embed models into DLL (single file distribution)" ON)
 mark_as_advanced(OCR_EMBEDDED_MODELS)
 
-if (NOT DEFINED OCR_ONNX)
-    set(OCR_ONNX "CPU")
-    message(STATUS "No OCR_ONNX, defaulting to CPU")
-endif ()
-if (NOT WIN32 OR NOT OCR_ONNX STREQUAL "CPU")
+if (NOT WIN32)
     message(FATAL_ERROR "The source dependency recipe supports Windows CPU builds only")
 endif ()
 

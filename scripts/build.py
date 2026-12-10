@@ -136,64 +136,58 @@ def generate_embedded_models(version, models_dir, output_dir):
 
     # det模型 (MNN格式)
     det_path = os.path.join(models_dir, config["det"])
-    if os.path.exists(det_path):
-        det_path = convert_to_mnn(det_path, converter_path)
-        size = model_to_header(det_path, os.path.join(output_dir, "model_det.h"), "det")
-        total_size += size
+    det_path = convert_to_mnn(det_path, converter_path)
+    size = model_to_header(det_path, os.path.join(output_dir, "model_det.h"), "det")
+    total_size += size
 
     # cls模型 (MNN格式)
     cls_path = os.path.join(models_dir, CLS_MODEL)
-    if os.path.exists(cls_path):
-        cls_path = convert_to_mnn(cls_path, converter_path)
-        size = model_to_header(cls_path, os.path.join(output_dir, "model_cls.h"), "cls")
-        total_size += size
+    cls_path = convert_to_mnn(cls_path, converter_path)
+    size = model_to_header(cls_path, os.path.join(output_dir, "model_cls.h"), "cls")
+    total_size += size
 
     # rec模型 (MNN格式)
     rec_path = os.path.join(models_dir, config["rec"])
-    if os.path.exists(rec_path):
-        rec_path = convert_to_mnn(rec_path, converter_path)
-        size = model_to_header(rec_path, os.path.join(output_dir, "model_rec.h"), "rec")
-        total_size += size
+    rec_path = convert_to_mnn(rec_path, converter_path)
+    size = model_to_header(rec_path, os.path.join(output_dir, "model_rec.h"), "rec")
+    total_size += size
 
     # keys文件 - 强制从配置文件重新生成
     keys_path = os.path.join(models_dir, KEYS_FILE)
     rec_config_path = os.path.join(models_dir, config["rec_config"])
-    if os.path.exists(rec_config_path):
-        with open(rec_config_path, 'r', encoding='utf-8') as f:
-            rec_config = yaml.safe_load(f)
-        character_dict = rec_config['PostProcess']['character_dict']
-        with open(keys_path, 'w', encoding='utf-8') as f:
-            for char in character_dict:
-                f.write(char + '\n')
-        print(f'Generated keys file: {keys_path}')
-        size = model_to_header(keys_path, os.path.join(output_dir, "model_keys.h"), "keys")
-        total_size += size
+    with open(rec_config_path, 'r', encoding='utf-8') as f:
+        rec_config = yaml.safe_load(f)
+    character_dict = rec_config['PostProcess']['character_dict']
+    with open(keys_path, 'w', encoding='utf-8') as f:
+        for char in character_dict:
+            f.write(char + '\n')
+    print(f'Generated keys file: {keys_path}')
+    size = model_to_header(keys_path, os.path.join(output_dir, "model_keys.h"), "keys")
+    total_size += size
 
     # 表格识别模型 (ONNX格式)
     table_model_path = os.path.join(models_dir, TABLE_MODEL)
-    if os.path.exists(table_model_path):
-        size = model_to_header(table_model_path, os.path.join(output_dir, "model_table.h"), "table")
-        total_size += size
-        print(f'Table model embedded (ONNX): {table_model_path}')
+    size = model_to_header(table_model_path, os.path.join(output_dir, "model_table.h"), "table")
+    total_size += size
+    print(f'Table model embedded (ONNX): {table_model_path}')
 
     # 表格字典文件 - 从配置文件生成
     table_config_path = os.path.join(models_dir, TABLE_CONFIG)
     table_keys_path = os.path.join(models_dir, TABLE_KEYS_FILE)
-    if os.path.exists(table_config_path):
-        with open(table_config_path, 'r', encoding='utf-8') as f:
-            table_config = yaml.safe_load(f)
-        table_dict = list(table_config['PostProcess']['character_dict'])
-        if table_config['PostProcess'].get('merge_no_span_structure', True):
-            if "<td></td>" not in table_dict:
-                table_dict.append("<td></td>")
-            if "<td>" in table_dict:
-                table_dict.remove("<td>")
-        with open(table_keys_path, 'w', encoding='utf-8') as f:
-            for char in table_dict:
-                f.write(char + '\n')
-        print(f'Generated table keys file: {table_keys_path}')
-        size = model_to_header(table_keys_path, os.path.join(output_dir, "model_table_keys.h"), "table_keys")
-        total_size += size
+    with open(table_config_path, 'r', encoding='utf-8') as f:
+        table_config = yaml.safe_load(f)
+    table_dict = list(table_config['PostProcess']['character_dict'])
+    if table_config['PostProcess'].get('merge_no_span_structure', True):
+        if "<td></td>" not in table_dict:
+            table_dict.append("<td></td>")
+        if "<td>" in table_dict:
+            table_dict.remove("<td>")
+    with open(table_keys_path, 'w', encoding='utf-8') as f:
+        for char in table_dict:
+            f.write(char + '\n')
+    print(f'Generated table keys file: {table_keys_path}')
+    size = model_to_header(table_keys_path, os.path.join(output_dir, "model_table_keys.h"), "table_keys")
+    total_size += size
 
     # 生成embedded_models.h
     models_header = os.path.join(output_dir, "embedded_models.h")
