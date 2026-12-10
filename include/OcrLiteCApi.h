@@ -38,7 +38,8 @@ typedef struct __ocr_param {
 } OCR_PARAM;
 
 /*
-By default, nThreads should be the number of threads
+Use a positive nThreads to set CPU inference threads for both OCR and SLANet.
+This is a per-engine setting, not a limit on all threads in the process.
 */
 // Initialization fails if a required model/dictionary cannot be loaded or the dictionary is empty.
 _QM_OCR_API OCR_HANDLE OcrInit(const char *szDetModel, const char *szClsModel,
@@ -57,6 +58,9 @@ _QM_OCR_API OCR_BOOL OcrDetectMem(OCR_HANDLE handle, const unsigned char *imgDat
 
 _QM_OCR_API int OcrGetLen(OCR_HANDLE handle);
 
+// Text getters return the UTF-8 byte count without the NUL terminator.
+// NULL buffers query the length. Nonpositive or insufficient capacities write nothing.
+// A complete copy requires capacity > byte count, including for empty results.
 _QM_OCR_API int OcrGetResult(OCR_HANDLE handle, char *szBuf, int nLen);
 
 _QM_OCR_API int OcrGetResultMem(OCR_HANDLE handle, char **szBuf);
@@ -79,20 +83,24 @@ _QM_OCR_API int OcrGetBlockText(OCR_HANDLE handle, int index, char *szBuf, int n
 
 _QM_OCR_API float OcrGetBlockScore(OCR_HANDLE handle, int index);
 
+// Writes eight coordinates; a NULL buffer returns 0.
 _QM_OCR_API int OcrGetBlockBox(OCR_HANDLE handle, int index, int *szBuf);
 
+// Returns the number copied; a NULL buffer or nonpositive capacity returns 0.
 _QM_OCR_API int OcrGetBlockCharScores(OCR_HANDLE handle, int index, float *szBuf, int nLen);
 
 _QM_OCR_API int OcrGetBlockAngle(OCR_HANDLE handle, int index);
 
 _QM_OCR_API float OcrGetBlockAngleScore(OCR_HANDLE handle, int index);
 
+// Applies to the next completed OCR pass (including OCR within table recognition), then resets.
 _QM_OCR_API void OcrSetLayoutStrategy(OCR_HANDLE handle, const char *szStrategy);
 
 _QM_OCR_API int OcrGetLayoutStrategy(OCR_HANDLE handle, char *szBuf, int nLen);
 
 _QM_OCR_API int OcrGetLayoutStrategyCount(void);
 
+// Returns 1 for a valid index. Each optional buffer is truncated to capacity - 1 and NUL-terminated.
 _QM_OCR_API int OcrGetLayoutStrategyInfo(int index, char *szKey, int keyLen, char *szLabel,
                                          int labelLen, char *szDesc, int descLen);
 
@@ -123,6 +131,7 @@ _QM_OCR_API int OcrGetTableOcrText(OCR_HANDLE handle, char *szBuf, int nLen);
 
 _QM_OCR_API int OcrGetTableCellCount(OCR_HANDLE handle);
 
+// All four output pointers are required. Invalid arguments return 0 without writing.
 _QM_OCR_API int OcrGetTableCell(OCR_HANDLE handle, int index, int *x1, int *y1, int *x2, int *y2);
 
 #ifdef __cplusplus

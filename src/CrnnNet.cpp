@@ -49,27 +49,20 @@ void CrnnNet::initModel(const std::string &pathStr, const std::string &keysPath)
         throw std::runtime_error("CrnnNet: Empty dictionary");
     keys.insert(keys.begin(), "#");
     keys.emplace_back(" ");
-    printf("total keys size(%lu)\n", keys.size());
 }
 
 #ifdef __EMBEDDED_MODELS__
 void CrnnNet::initModel(const unsigned char *modelData, size_t modelSize,
                         const unsigned char *keysData, size_t keysSize) {
-    printf("CrnnNet: Loading embedded model, size=%zu bytes\n", modelSize);
     net = MNN::Interpreter::createFromBuffer(modelData, modelSize);
     if (!net) {
-        printf("CrnnNet: Failed to create interpreter from buffer\n");
         throw std::runtime_error("Failed to create MNN interpreter for rec model");
     }
     net->setSessionMode(MNN::Interpreter::Session_Release);
     session = net->createSession(config);
     if (!session) {
-        printf("CrnnNet: Failed to create session\n");
         throw std::runtime_error("Failed to create MNN session for rec model");
     }
-    printf("CrnnNet: Session created successfully\n");
-
-    printf("CrnnNet: Loading keys, size=%zu bytes\n", keysSize);
     if (keysData && keysSize > 0) {
         std::string content(reinterpret_cast<const char *>(keysData), keysSize);
         std::istringstream stream(content);
@@ -85,7 +78,6 @@ void CrnnNet::initModel(const unsigned char *modelData, size_t modelSize,
         // Generated dictionaries include blank but may omit the final space class.
         keys.emplace_back(" ");
     }
-    printf("CrnnNet: total keys size(%lu)\n", keys.size());
 }
 #endif
 

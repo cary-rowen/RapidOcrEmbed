@@ -49,6 +49,10 @@ Reuse a handle for successive images. Serialize all operations on the same
 handle, including result access and destruction. Check initialization and
 detection return values before reading results.
 
+Pass a positive `nThreads` when initializing a handle to set the CPU inference
+thread count for both OCR and SLANet. This controls each inference engine, not
+the total number of threads in the host process.
+
 Text results are UTF-8. For caller-owned buffers, query the required byte count
 with a null buffer and zero capacity, then allocate one extra byte for the NUL
 terminator. Do not pass these buffers to `OcrFreeResult`. Every non-null pointer
@@ -56,6 +60,29 @@ returned by `OcrGetResultMem` or `OcrGetTableResultMem` must instead be released
 with `OcrFreeResult`, including an allocation whose reported text length is zero.
 These allocations can outlive the OCR handle, but must be freed before unloading
 the DLL.
+
+### Layout strategies
+
+Call `OcrSetLayoutStrategy` before recognition to select reading order and line
+separators. The selection is consumed by the next completed OCR pass, including
+OCR within table detection; set it again for each image that needs it. An empty
+selection keeps the default OCR order. An unknown nonempty key uses `multi_para`.
+
+| Key | Layout |
+| --- | --- |
+| `multi_para` | Multiple columns, grouped into paragraphs |
+| `multi_line` | Multiple columns, separate lines |
+| `multi_none` | Multiple columns, joined text |
+| `single_para` | One column, grouped into paragraphs |
+| `single_line` | One column, separate lines |
+| `single_none` | One column, joined text |
+| `single_code` | One column, preserving code indentation |
+| `single_vertical` | Vertical text, columns ordered right to left |
+
+`OcrGetLayoutStrategyCount` and `OcrGetLayoutStrategyInfo` enumerate the keys and
+their Chinese labels and descriptions. Metadata buffers are optional; positive
+capacities include the NUL terminator, and short buffers receive truncated text.
+Use sufficient space for complete UTF-8 strings.
 
 ## Build from source
 
@@ -86,7 +113,7 @@ application or model quantization.
 include/                 Public C API and internal C++ headers
 src/                     OCR, table recognition and C API implementation
 scripts/                 Dependency builds, model downloads and DLL builds
-cmake/                   ONNX Runtime installation patch
+cmake/                   Dependency patches
 third_party/img2table/   Bordered-table detection sources used by the DLL
 tests/                   Build, API, lifecycle and recognition regression tests
 tests/fixtures/          Text and table test images

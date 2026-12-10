@@ -43,11 +43,35 @@ C 和 C++ 调用者可直接包含此头文件并链接对应的导入库，无�
 连续识别图片时复用句柄。同一句柄的所有操作应串行执行，包括读取结果和销毁句柄。
 读取结果前应检查初始化和识别函数的返回值。
 
+初始化句柄时传入正数 `nThreads`，可同时设置 OCR 和 SLANet 的 CPU 推理线程数。
+该参数作用于各推理引擎，并非宿主进程的线程总数上限。
+
 文本结果使用 UTF-8 编码。调用者自行管理缓冲区时，先用空指针和容量 0 查询所需字节数，
 再额外分配一个字节存放 NUL 终止符；这些缓冲区不应传给 `OcrFreeResult`。
 `OcrGetResultMem` 和 `OcrGetTableResultMem` 返回的所有非空指针都必须由
 `OcrFreeResult` 释放，包括报告文本长度为 0 的分配。这些内存可以在 OCR 句柄销毁后继续使用，
 但必须在卸载 DLL 前释放。
+
+### 排版策略
+
+识别前调用 `OcrSetLayoutStrategy` 设置阅读顺序和分隔方式。
+设置在下一次完成的 OCR 处理中使用后清空，包括表格检测内部的 OCR；
+需要排版的每张图片都应重新设置。空策略保留默认 OCR 顺序，未知的非空键使用 `multi_para`。
+
+| 键 | 排版方式 |
+| --- | --- |
+| `multi_para` | 多栏，按段落合并 |
+| `multi_line` | 多栏，保留分行 |
+| `multi_none` | 多栏，连接文本 |
+| `single_para` | 单栏，按段落合并 |
+| `single_line` | 单栏，保留分行 |
+| `single_none` | 单栏，连接文本 |
+| `single_code` | 单栏，保留代码缩进 |
+| `single_vertical` | 竖排，列从右向左排列 |
+
+`OcrGetLayoutStrategyCount` 和 `OcrGetLayoutStrategyInfo` 可枚举策略键及其中文名称、说明。
+元数据缓冲区可传空指针；正数容量包含 NUL 终止符，容量不足时截断写入。
+应分配足够空间以取得完整的 UTF-8 字符串。
 
 ## 从源码构建
 
@@ -76,7 +100,7 @@ MNN、MNNConvert、ONNX Runtime 和 OpenCV 均从固定源码提交构建。
 include/                 公共 C API 和内部 C++ 头文件
 src/                     OCR、表格识别和 C API 实现
 scripts/                 依赖构建、模型下载和 DLL 构建
-cmake/                   ONNX Runtime 安装补丁
+cmake/                   三方依赖补丁
 third_party/img2table/   DLL 使用的有框表格检测源码
 tests/                   构建、API、生命周期和识别回归测试
 tests/fixtures/          文字和表格测试图片

@@ -21,6 +21,7 @@ void OcrLite::setNumThread(int numOfThread) {
     dbNet.setNumThread(numOfThread);
     angleNet.setNumThread(numOfThread);
     crnnNet.setNumThread(numOfThread);
+    tableNet.setNumThread(numOfThread);
 }
 
 void OcrLite::initLogger(bool isConsole, bool isPartImg, bool isResultImg) {

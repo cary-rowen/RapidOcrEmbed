@@ -36,19 +36,15 @@ void DbNet::initModel(const std::string &pathStr) {
 
 #ifdef __EMBEDDED_MODELS__
 void DbNet::initModel(const unsigned char *modelData, size_t modelSize) {
-    printf("DbNet: Loading embedded model, size=%zu bytes\n", modelSize);
     net = MNN::Interpreter::createFromBuffer(modelData, modelSize);
     if (!net) {
-        printf("DbNet: Failed to create interpreter from buffer\n");
         throw std::runtime_error("Failed to create MNN interpreter for det model");
     }
     net->setSessionMode(MNN::Interpreter::Session_Release);
     session = net->createSession(config);
     if (!session) {
-        printf("DbNet: Failed to create session\n");
         throw std::runtime_error("Failed to create MNN session for det model");
     }
-    printf("DbNet: Model initialized successfully\n");
 }
 #endif
 
