@@ -49,6 +49,10 @@ Reuse a handle for successive images. Serialize all operations on the same
 handle, including result access and destruction. Check initialization and
 detection return values before reading results.
 
+Pass a positive `nThreads` when initializing a handle to set the CPU inference
+thread count for both OCR and SLANet. This controls each inference engine, not
+the total number of threads in the host process.
+
 Text results are UTF-8. For caller-owned buffers, query the required byte count
 with a null buffer and zero capacity, then allocate one extra byte for the NUL
 terminator. Do not pass these buffers to `OcrFreeResult`. Every non-null pointer

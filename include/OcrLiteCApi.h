@@ -38,7 +38,8 @@ typedef struct __ocr_param {
 } OCR_PARAM;
 
 /*
-By default, nThreads should be the number of threads
+Use a positive nThreads to set CPU inference threads for both OCR and SLANet.
+This is a per-engine setting, not a limit on all threads in the process.
 */
 // Initialization fails if a required model/dictionary cannot be loaded or the dictionary is empty.
 _QM_OCR_API OCR_HANDLE OcrInit(const char *szDetModel, const char *szClsModel,

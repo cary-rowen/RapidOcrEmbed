@@ -1,8 +1,13 @@
 #include "TableNet.h"
+#include "OcrUtils.h"
+#include <windows.h>
+#include <tlhelp32.h>
 #include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <memory>
 #include <stdexcept>
 
 static void require(bool condition, const char *message) {
@@ -10,13 +15,29 @@ static void require(bool condition, const char *message) {
         throw std::runtime_error(message);
 }
 
+static int threadCount() {
+    std::unique_ptr<void, decltype(&CloseHandle)> snapshot(
+        CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0), CloseHandle);
+    require(snapshot.get() != INVALID_HANDLE_VALUE, "Cannot enumerate process threads");
+    THREADENTRY32 entry{};
+    entry.dwSize = sizeof(entry);
+    require(Thread32First(snapshot.get(), &entry), "Cannot read process threads");
+    int count = 0;
+    do {
+        if (entry.th32OwnerProcessID == GetCurrentProcessId())
+            ++count;
+    } while (Thread32Next(snapshot.get(), &entry));
+    return count;
+}
+
 int main(int argc, char **argv) {
     try {
-        require(argc == 3, "Usage: table_lifetime model.onnx dictionary.txt");
+        require(argc == 4, "Usage: table_lifetime model.onnx dictionary.txt table.jpg");
         std::ifstream file(argv[1], std::ios::binary);
         std::vector<unsigned char> bytes{std::istreambuf_iterator<char>(file), {}};
         require(!bytes.empty(), "Missing table model");
         TableNet net;
+        net.setNumThread(1);
         require(!net.isInitialized(), "A new table model must not be ready");
         const cv::Mat input(128, 256, CV_8UC3, cv::Scalar(255, 255, 255));
         bool uninitialized = false;
@@ -35,7 +56,10 @@ int main(int argc, char **argv) {
         }
         require(rejected, "Invalid model was accepted before initialization");
         require(!net.isInitialized(), "A failed first load must not mark the model ready");
+        const int initialThreads = threadCount();
         net.initModel(std::string(argv[1]));
+        require(threadCount() == initialThreads,
+                "Single-thread inference must not create worker threads");
         require(!net.isInitialized(), "A model without its dictionary must not be ready");
         rejected = false;
         try {
@@ -115,7 +139,25 @@ int main(int argc, char **argv) {
             net.initModel(std::string(argv[1]));
             check();
         }
-        std::cout << "PASS: table reload, caller buffer lifetime and failed-load rollback\n";
+        TableNet parallel;
+        parallel.setNumThread(2);
+        const int serialThreads = threadCount();
+        parallel.initModel(std::string(argv[1]));
+        parallel.loadDict(argv[2]);
+        require(threadCount() == serialThreads + 1,
+                "Two inference threads must create exactly one additional worker");
+        const cv::Mat table = readImageFile("", argv[3]);
+        require(!table.empty(), "Missing table fixture");
+        for (const auto &image : {input, table}) {
+            const auto serialResult = net.recognize(image, 0, 1024);
+            const auto parallelResult = parallel.recognize(image, 0, 1024);
+            require(serialResult.htmlStructure == parallelResult.htmlStructure &&
+                        serialResult.cellBoxes == parallelResult.cellBoxes &&
+                        std::abs(serialResult.structureScore - parallelResult.structureScore) <
+                            1e-5f,
+                    "Thread count changed table recognition");
+        }
+        std::cout << "PASS: table lifetime, failed-load rollback and inference threads\n";
         return 0;
     } catch (const std::exception &e) {
         std::cerr << e.what() << '\n';

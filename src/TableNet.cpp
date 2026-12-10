@@ -15,9 +15,7 @@ TableNet::~TableNet() {
 }
 
 void TableNet::setNumThread(int numOfThread) {
-    numThread = numOfThread;
-    sessionOptions.SetInterOpNumThreads(numThread);
-    sessionOptions.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_EXTENDED);
+    sessionOptions.SetIntraOpNumThreads(std::max(0, numOfThread));
 }
 
 void TableNet::setGpuIndex(int gpuIndex) {

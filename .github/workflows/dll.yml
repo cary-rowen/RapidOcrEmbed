@@ -153,7 +153,7 @@ jobs:
           $dictionary = Join-Path $env:RUNNER_TEMP 'table-lifetime.txt'
           Copy-Item 'models/SLANet_plus_onnx/SLANet_plus.onnx' $model
           Copy-Item 'models/slanet_keys.txt' $dictionary
-          & build/windows-x64-${{ matrix.model }}/Release/table_lifetime.exe $model $dictionary
+          & build/windows-x64-${{ matrix.model }}/Release/table_lifetime.exe $model $dictionary tests/fixtures/table-form.jpg
       - name: Check OCR parity and failed-call recovery
         run: python tests/ocr_regression.py dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.dll ${{ matrix.model }}
       - name: Record OCR and table regression outputs

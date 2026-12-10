@@ -43,6 +43,9 @@ C 和 C++ 调用者可直接包含此头文件并链接对应的导入库，无�
 连续识别图片时复用句柄。同一句柄的所有操作应串行执行，包括读取结果和销毁句柄。
 读取结果前应检查初始化和识别函数的返回值。
 
+初始化句柄时传入正数 `nThreads`，可同时设置 OCR 和 SLANet 的 CPU 推理线程数。
+该参数作用于各推理引擎，并非宿主进程的线程总数上限。
+
 文本结果使用 UTF-8 编码。调用者自行管理缓冲区时，先用空指针和容量 0 查询所需字节数，
 再额外分配一个字节存放 NUL 终止符；这些缓冲区不应传给 `OcrFreeResult`。
 `OcrGetResultMem` 和 `OcrGetTableResultMem` 返回的所有非空指针都必须由
@@ -97,7 +100,7 @@ MNN、MNNConvert、ONNX Runtime 和 OpenCV 均从固定源码提交构建。
 include/                 公共 C API 和内部 C++ 头文件
 src/                     OCR、表格识别和 C API 实现
 scripts/                 依赖构建、模型下载和 DLL 构建
-cmake/                   ONNX Runtime 安装补丁
+cmake/                   三方依赖补丁
 third_party/img2table/   DLL 使用的有框表格检测源码
 tests/                   构建、API、生命周期和识别回归测试
 tests/fixtures/          文字和表格测试图片
