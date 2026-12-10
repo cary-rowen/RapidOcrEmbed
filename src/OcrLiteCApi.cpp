@@ -11,6 +11,7 @@
 #include <array>
 #include <algorithm>
 #include <memory>
+#include <cstring>
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -39,6 +40,14 @@ static void clearTableResult(OCR_OBJ *obj) {
     obj->tableResult = {};
     obj->tableStrRes.clear();
     obj->tableCells.clear();
+}
+
+static int copyResult(const std::string &text, char *buffer, int capacity) {
+    const int length = static_cast<int>(text.size());
+    if (buffer && capacity > length) {
+        std::memcpy(buffer, text.c_str(), length + 1);
+    }
+    return length;
 }
 
 static OCR_PARAM getParam(const OCR_PARAM *param, int defaultAngle) {
@@ -155,13 +164,7 @@ _QM_OCR_API int OcrGetResult(OCR_HANDLE handle, char *szBuf, int nLen) {
     if (!pOcrObj)
         return 0;
 
-    int copyLen = (int)pOcrObj->strRes.size();
-    if (nLen > copyLen) {
-        strncpy(szBuf, pOcrObj->strRes.c_str(), copyLen);
-        szBuf[copyLen] = 0;
-    }
-
-    return copyLen;
+    return copyResult(pOcrObj->strRes, szBuf, nLen);
 }
 
 _QM_OCR_API int OcrGetResultMem(OCR_HANDLE handle, char **szBuf) {
@@ -267,13 +270,7 @@ _QM_OCR_API int OcrGetBlockText(OCR_HANDLE handle, int index, char *szBuf, int n
     if (!pOcrObj || index < 0 || index >= (int)pOcrObj->ocrResult.textBlocks.size())
         return 0;
 
-    const std::string &text = pOcrObj->ocrResult.textBlocks[index].text;
-    int copyLen = (int)text.size();
-    if (nLen > copyLen) {
-        strncpy(szBuf, text.c_str(), copyLen);
-        szBuf[copyLen] = 0;
-    }
-    return copyLen;
+    return copyResult(pOcrObj->ocrResult.textBlocks[index].text, szBuf, nLen);
 }
 
 _QM_OCR_API float OcrGetBlockScore(OCR_HANDLE handle, int index) {
@@ -285,7 +282,7 @@ _QM_OCR_API float OcrGetBlockScore(OCR_HANDLE handle, int index) {
 
 _QM_OCR_API int OcrGetBlockBox(OCR_HANDLE handle, int index, int *szBuf) {
     OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
-    if (!pOcrObj || index < 0 || index >= (int)pOcrObj->ocrResult.textBlocks.size())
+    if (!pOcrObj || !szBuf || index < 0 || index >= (int)pOcrObj->ocrResult.textBlocks.size())
         return 0;
 
     const auto &boxPoint = pOcrObj->ocrResult.textBlocks[index].boxPoint;
@@ -306,7 +303,8 @@ _QM_OCR_API int OcrGetBlockBox(OCR_HANDLE handle, int index, int *szBuf) {
 
 _QM_OCR_API int OcrGetBlockCharScores(OCR_HANDLE handle, int index, float *szBuf, int nLen) {
     OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
-    if (!pOcrObj || index < 0 || index >= (int)pOcrObj->ocrResult.textBlocks.size())
+    if (!pOcrObj || !szBuf || nLen <= 0 || index < 0 ||
+        index >= (int)pOcrObj->ocrResult.textBlocks.size())
         return 0;
 
     const auto &charScores = pOcrObj->ocrResult.textBlocks[index].charScores;
@@ -343,13 +341,7 @@ _QM_OCR_API int OcrGetLayoutStrategy(OCR_HANDLE handle, char *szBuf, int nLen) {
     OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
     if (!pOcrObj)
         return 0;
-    std::string strategy = pOcrObj->OcrObj.getLayoutStrategy();
-    int copyLen = (int)strategy.size();
-    if (nLen > copyLen) {
-        strncpy(szBuf, strategy.c_str(), copyLen);
-        szBuf[copyLen] = 0;
-    }
-    return copyLen;
+    return copyResult(pOcrObj->OcrObj.getLayoutStrategy(), szBuf, nLen);
 }
 
 _QM_OCR_API int OcrGetLayoutStrategyCount() { return layoutStrategyCount(); }
@@ -720,12 +712,7 @@ _QM_OCR_API int OcrGetTableResult(OCR_HANDLE handle, char *szBuf, int nLen) {
     if (!pOcrObj)
         return 0;
 
-    int copyLen = (int)pOcrObj->tableStrRes.size();
-    if (nLen > copyLen) {
-        strncpy(szBuf, pOcrObj->tableStrRes.c_str(), copyLen);
-        szBuf[copyLen] = 0;
-    }
-    return copyLen;
+    return copyResult(pOcrObj->tableStrRes, szBuf, nLen);
 }
 
 _QM_OCR_API int OcrGetTableResultMem(OCR_HANDLE handle, char **szBuf) {
@@ -759,12 +746,7 @@ _QM_OCR_API int OcrGetTableOcrText(OCR_HANDLE handle, char *szBuf, int nLen) {
     if (!pOcrObj)
         return 0;
 
-    int copyLen = (int)pOcrObj->tableResult.ocrText.size();
-    if (nLen > copyLen) {
-        strncpy(szBuf, pOcrObj->tableResult.ocrText.c_str(), copyLen);
-        szBuf[copyLen] = 0;
-    }
-    return copyLen;
+    return copyResult(pOcrObj->tableResult.ocrText, szBuf, nLen);
 }
 
 _QM_OCR_API int OcrGetTableCellCount(OCR_HANDLE handle) {
@@ -776,7 +758,8 @@ _QM_OCR_API int OcrGetTableCellCount(OCR_HANDLE handle) {
 
 _QM_OCR_API int OcrGetTableCell(OCR_HANDLE handle, int index, int *x1, int *y1, int *x2, int *y2) {
     OCR_OBJ *pOcrObj = (OCR_OBJ *)handle;
-    if (!pOcrObj || index < 0 || index >= (int)pOcrObj->tableCells.size())
+    if (!pOcrObj || !x1 || !y1 || !x2 || !y2 || index < 0 ||
+        index >= (int)pOcrObj->tableCells.size())
         return 0;
     auto &c = pOcrObj->tableCells[index];
     *x1 = c[0];

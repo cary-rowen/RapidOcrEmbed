@@ -57,6 +57,9 @@ _QM_OCR_API OCR_BOOL OcrDetectMem(OCR_HANDLE handle, const unsigned char *imgDat
 
 _QM_OCR_API int OcrGetLen(OCR_HANDLE handle);
 
+// Text getters return the UTF-8 byte count without the NUL terminator.
+// NULL buffers query the length. Nonpositive or insufficient capacities write nothing.
+// A complete copy requires capacity > byte count, including for empty results.
 _QM_OCR_API int OcrGetResult(OCR_HANDLE handle, char *szBuf, int nLen);
 
 _QM_OCR_API int OcrGetResultMem(OCR_HANDLE handle, char **szBuf);
@@ -79,8 +82,10 @@ _QM_OCR_API int OcrGetBlockText(OCR_HANDLE handle, int index, char *szBuf, int n
 
 _QM_OCR_API float OcrGetBlockScore(OCR_HANDLE handle, int index);
 
+// Writes eight coordinates; a NULL buffer returns 0.
 _QM_OCR_API int OcrGetBlockBox(OCR_HANDLE handle, int index, int *szBuf);
 
+// Returns the number copied; a NULL buffer or nonpositive capacity returns 0.
 _QM_OCR_API int OcrGetBlockCharScores(OCR_HANDLE handle, int index, float *szBuf, int nLen);
 
 _QM_OCR_API int OcrGetBlockAngle(OCR_HANDLE handle, int index);
@@ -123,6 +128,7 @@ _QM_OCR_API int OcrGetTableOcrText(OCR_HANDLE handle, char *szBuf, int nLen);
 
 _QM_OCR_API int OcrGetTableCellCount(OCR_HANDLE handle);
 
+// All four output pointers are required. Invalid arguments return 0 without writing.
 _QM_OCR_API int OcrGetTableCell(OCR_HANDLE handle, int index, int *x1, int *y1, int *x2, int *y2);
 
 #ifdef __cplusplus

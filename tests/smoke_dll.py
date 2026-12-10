@@ -17,6 +17,63 @@ class OcrParam(c.Structure):
     ]
 
 
+def check_output_buffers(dll, handle):
+    for name, extra in (
+        ("OcrGetResult", ()),
+        ("OcrGetTableResult", ()),
+        ("OcrGetTableOcrText", ()),
+        ("OcrGetLayoutStrategy", ()),
+        ("OcrGetBlockText", (0,)),
+    ):
+        getter = getattr(dll, name)
+        getter.restype = c.c_int
+        getter.argtypes = [c.c_void_p, *([c.c_int] * len(extra)), c.c_char_p, c.c_int]
+        length = getter(handle, *extra, None, 0)
+        assert length >= 0
+        for capacity in (-1, 0, length, length + 1):
+            assert getter(handle, *extra, None, capacity) == length, name
+        buffer = c.create_string_buffer(b"!" * (length + 2), length + 2)
+        for capacity in (-1, 0, length):
+            assert getter(handle, *extra, buffer, capacity) == length, name
+            assert buffer.raw == b"!" * (length + 2), "Insufficient capacity wrote data"
+        assert getter(handle, *extra, buffer, length + 1) == length
+        # An invalid block index returns 0 without writing, even on an empty handle.
+        if name != "OcrGetBlockText" or length:
+            assert buffer.raw[length:] == b"\0!", "Result copy crossed its capacity"
+
+    dll.OcrGetBlockCount.argtypes = [c.c_void_p]
+    dll.OcrGetBlockCount.restype = c.c_int
+    dll.OcrGetBlockBox.argtypes = [c.c_void_p, c.c_int, c.POINTER(c.c_int)]
+    dll.OcrGetBlockBox.restype = c.c_int
+    dll.OcrGetBlockCharScores.argtypes = [c.c_void_p, c.c_int, c.POINTER(c.c_float), c.c_int]
+    dll.OcrGetBlockCharScores.restype = c.c_int
+    if dll.OcrGetBlockCount(handle):
+        assert dll.OcrGetBlockBox(handle, 0, None) == 0
+        box = (c.c_int * 9)(*([-1] * 9))
+        assert dll.OcrGetBlockBox(handle, 0, box) == 8 and box[8] == -1
+        scores = (c.c_float * 2)(-1, -1)
+        for capacity in (-1, 0):
+            assert dll.OcrGetBlockCharScores(handle, 0, scores, capacity) == 0
+            assert list(scores) == [-1, -1]
+        assert dll.OcrGetBlockCharScores(handle, 0, None, 10) == 0
+        assert dll.OcrGetBlockCharScores(handle, 0, scores, 1) == 1
+        assert 0 <= scores[0] <= 1 and scores[1] == -1
+
+    dll.OcrGetTableCellCount.argtypes = [c.c_void_p]
+    dll.OcrGetTableCellCount.restype = c.c_int
+    dll.OcrGetTableCell.argtypes = [c.c_void_p, c.c_int, *([c.POINTER(c.c_int)] * 4)]
+    dll.OcrGetTableCell.restype = c.c_int
+    if dll.OcrGetTableCellCount(handle):
+        for missing in range(4):
+            coords = [c.c_int(-1) for _ in range(4)]
+            pointers = [c.byref(value) for value in coords]
+            pointers[missing] = None
+            assert dll.OcrGetTableCell(handle, 0, *pointers) == 0
+            assert all(value.value == -1 for value in coords), "Partial cell coordinates written"
+        coords = [c.c_int(-1) for _ in range(4)]
+        assert dll.OcrGetTableCell(handle, 0, *[c.byref(value) for value in coords])
+
+
 def main():
     root = Path(__file__).resolve().parents[1]
     dll_path = Path(sys.argv[1]).resolve()
@@ -75,6 +132,7 @@ def main():
     handle = dll.OcrInitEmbedded(2)
     assert handle, "Embedded model initialization failed"
     try:
+        check_output_buffers(dll, handle)
         check_allocated("OcrGetResultMem", b"")
         check_allocated("OcrGetTableResultMem", b"")
         data = (root / "tests" / "fixtures" / "mixed-text.jpg").read_bytes()
@@ -89,6 +147,9 @@ def main():
         )
         print(f"OCR result: {text.value.decode('utf-8')}")
         check_allocated("OcrGetResultMem", text.value)
+        dll.OcrDetectMemEx.argtypes = [c.c_void_p, c.c_char_p, c.c_int, c.POINTER(OcrParam)]
+        dll.OcrDetectMemEx.restype = c.c_int
+        assert dll.OcrDetectMemEx(handle, data, len(data), c.byref(param)) > 0
 
         data = (root / "tests" / "fixtures" / "table-form.jpg").read_bytes()
         assert dll.OcrDetectTableMem(handle, data, len(data), c.byref(param)), (
@@ -100,6 +161,7 @@ def main():
         assert dll.OcrGetTableResult(handle, html, len(html)) > 0
         assert "<table" in html.value.decode("utf-8").lower(), "Invalid table HTML"
         check_allocated("OcrGetTableResultMem", html.value)
+        check_output_buffers(dll, handle)
     finally:
         dll.OcrDestroy(handle)
         try:
