@@ -1,4 +1,4 @@
-name: Build and release DLLs
+name: Build and release DLLs from source
 
 on:
   push:
@@ -11,20 +11,36 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: source-dll-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  build:
-    name: Windows x64 / ${{ matrix.model }}
+  quality:
+    name: Format and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install quality tools
+        run: python -m pip install pre-commit==4.5.1
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-py311-${{ hashFiles('.pre-commit-config.yaml') }}
+      - name: Check source, workflows and documentation
+        run: python -m pre_commit run --all-files
+
+  dependencies:
+    name: Build dependencies from source
+    needs: quality
     runs-on: windows-2022
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        model: [small, medium]
+    timeout-minutes: 180
     env:
       PYTHONUTF8: '1'
-      CMAKE_GENERATOR: Visual Studio 17 2022
-      CMAKE_GENERATOR_TOOLSET: v142
-      MNN_CONVERTER: python_mnn
     defaults:
       run:
         shell: pwsh
@@ -35,55 +51,112 @@ jobs:
           python-version: '3.11'
           architecture: x64
       - name: Install build tools
-        run: |
-          python -m pip install MNN==3.6.2 PyYAML==6.0.3 cmake==3.31.10
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Test build failure handling
-        run: python -m unittest discover -s RapidOcrEmbed/tests -p 'test_*.py'
-      - name: Extract static dependencies
-        run: |
-          Get-ChildItem 'RapidOcrEmbed/压缩包解压后到当前目录/*.rar' | ForEach-Object {
-            7z x $_.FullName '-oRapidOcrEmbed' -y -bso0 -bsp0
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
+        run: python -m pip install -r requirements-build.txt
+      - name: Test build scripts and example
+        run: python -m unittest discover -s tests -p 'test_*.py'
+      - name: Compile MNN, converter, OpenCV and ONNX Runtime
+        run: python scripts/build_dependencies.py --jobs 2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-dependencies-windows-x64
+          path: build/source-deps/install/
+          if-no-files-found: error
+          retention-days: 7
+
+  build:
+    name: Windows x64 / ${{ matrix.model }}
+    needs: dependencies
+    runs-on: windows-2022
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [small, medium]
+    env:
+      PYTHONUTF8: '1'
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: x64
+      - name: Install build tools
+        run: python -m pip install -r requirements-build.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: source-dependencies-windows-x64
+          path: build/source-deps/install/
       - name: Download pinned models
-        run: python RapidOcrEmbed/download_models.py ${{ matrix.model }}
+        run: python scripts/download_models.py ${{ matrix.model }}
       - name: Build embedded DLL
-        run: python RapidOcrEmbed/build.py ${{ matrix.model }} --quant none --dll-only
+        run: python scripts/build.py ${{ matrix.model }}
       - name: Package DLL and API header
         run: |
           $package = 'dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64'
           New-Item -ItemType Directory -Path "$package/LICENSES" -Force | Out-Null
-          Copy-Item 'RapidOcrEmbed/output/RapidOcrOnnx_${{ matrix.model }}_none.dll' "$package/RapidOcrOnnx_${{ matrix.model }}.dll"
-          Copy-Item 'RapidOcrEmbed/output/RapidOcrOnnx_${{ matrix.model }}_none_import.lib' "$package/RapidOcrOnnx_${{ matrix.model }}.lib"
-          Copy-Item 'RapidOcrEmbed/include/OcrLiteCApi.h', 'RapidOcrEmbed/LICENSE', 'RapidOcrEmbed/NOTICE', 'CI_BUILD.md' $package
+          Copy-Item 'dist/${{ matrix.model }}/RapidOcrOnnx_${{ matrix.model }}.dll' "$package/RapidOcrOnnx_${{ matrix.model }}.dll"
+          Copy-Item 'dist/${{ matrix.model }}/RapidOcrOnnx_${{ matrix.model }}.lib' "$package/RapidOcrOnnx_${{ matrix.model }}.lib"
+          Copy-Item 'include/OcrLiteCApi.h', 'LICENSE', 'NOTICE', 'docs/build.md', 'docs/build.zh-CN.md', 'examples/ocr.py' $package
           Copy-Item 'LICENSES/*' "$package/LICENSES"
+          foreach ($dependency in 'mnn', 'opencv', 'onnxruntime') {
+            Copy-Item "build/source-deps/install/$dependency/LICENSE" "$package/LICENSES/$dependency-LICENSE.txt"
+          }
+          Copy-Item 'build/source-deps/install/opencv/etc/licenses' "$package/LICENSES/opencv" -Recurse
+          Copy-Item 'build/source-deps/install/onnxruntime/ThirdPartyNotices.txt' "$package/LICENSES/onnxruntime-ThirdPartyNotices.txt"
+          Copy-Item 'build/source-deps/install/build-manifest.json' $package
+          Copy-Item 'build/source-deps/install/onnxruntime/dependencies.txt' "$package/LICENSES/onnxruntime-dependencies.txt"
+          Copy-Item 'build/source-deps/install/onnxruntime/onnxruntime-install.patch' $package
           Get-FileHash "$package/*.dll" -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $([IO.Path]::GetFileName($_.Path))" } | Set-Content "$package/SHA256SUMS.txt" -Encoding utf8
           Compress-Archive -Path "$package/*" -DestinationPath "$package.zip"
       - name: Test packaged DLL and import library
-        run: python RapidOcrEmbed/tests/smoke_dll.py dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.dll dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.lib
+        run: python tests/smoke_dll.py dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.dll dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.lib
+      - name: Run the packaged Python example
+        run: python dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/ocr.py --dll dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.dll tests/fixtures/mixed-text.jpg
+      - name: Check the C header and import library
+        run: |
+          cmake --build build/windows-x64-${{ matrix.model }} --config Release --target api_consumer --parallel 2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & build/windows-x64-${{ matrix.model }}/Release/api_consumer.exe
+      - name: Check static runtime linkage
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $dumpbin = Get-ChildItem "$vs/VC/Tools/MSVC/*/bin/Hostx64/x64/dumpbin.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          $imports = & $dumpbin.FullName /dependents "dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.dll"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $imports
+          if ($imports -match '(?i)(MNN|onnxruntime|opencv|VCRUNTIME|MSVCP|ucrtbase|api-ms-win-crt)[^\s]*\.dll') { throw 'Unexpected external runtime dependency' }
       - name: Check DLL resource lifetimes
-        run: python RapidOcrEmbed/tests/dll_lifetime.py dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.dll
+        run: python tests/dll_lifetime.py dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.dll
       - name: Check recognition dictionary and CTC decoding
         run: |
-          cmake --build RapidOcrEmbed/win-CLIB-CPU-x64-${{ matrix.model }} --config Release --target crnn_decode --parallel 2
+          cmake --build build/windows-x64-${{ matrix.model }} --config Release --target crnn_decode --parallel 2
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $model = Join-Path $env:RUNNER_TEMP 'recognition.mnn'
           $dictionary = Join-Path $env:RUNNER_TEMP 'recognition.txt'
-          Copy-Item 'RapidOcrEmbed/模型转二进制/models/PP-OCRv6_${{ matrix.model }}_rec_onnx/PP-OCRv6_${{ matrix.model }}_rec_onnx.mnn' $model
-          Copy-Item 'RapidOcrEmbed/模型转二进制/models/ppocr_keys_v6.txt' $dictionary
-          & RapidOcrEmbed/win-CLIB-CPU-x64-${{ matrix.model }}/Release/crnn_decode.exe $model $dictionary
+          Copy-Item 'models/PP-OCRv6_${{ matrix.model }}_rec_onnx/PP-OCRv6_${{ matrix.model }}_rec_onnx.mnn' $model
+          Copy-Item 'models/ppocr_keys_v6.txt' $dictionary
+          & build/windows-x64-${{ matrix.model }}/Release/crnn_decode.exe $model $dictionary
       - name: Check table reload and failed-load rollback
         run: |
-          cmake --build RapidOcrEmbed/win-CLIB-CPU-x64-${{ matrix.model }} --config Release --target table_lifetime --parallel 2
+          cmake --build build/windows-x64-${{ matrix.model }} --config Release --target table_lifetime --parallel 2
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $model = Join-Path $env:RUNNER_TEMP 'table-lifetime.onnx'
           $dictionary = Join-Path $env:RUNNER_TEMP 'table-lifetime.txt'
-          Copy-Item 'RapidOcrEmbed/模型转二进制/models/SLANet_plus_onnx/SLANet_plus.onnx' $model
-          Copy-Item 'RapidOcrEmbed/模型转二进制/models/slanet_keys.txt' $dictionary
-          & RapidOcrEmbed/win-CLIB-CPU-x64-${{ matrix.model }}/Release/table_lifetime.exe $model $dictionary
+          Copy-Item 'models/SLANet_plus_onnx/SLANet_plus.onnx' $model
+          Copy-Item 'models/slanet_keys.txt' $dictionary
+          & build/windows-x64-${{ matrix.model }}/Release/table_lifetime.exe $model $dictionary
       - name: Check OCR parity and failed-call recovery
-        run: python RapidOcrEmbed/tests/ocr_regression.py dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.dll ${{ matrix.model }}
+        run: python tests/ocr_regression.py dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.dll ${{ matrix.model }}
+      - name: Record OCR and table regression outputs
+        run: python tests/snapshot_dll.py dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.dll build/source-results-${{ matrix.model }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-results-${{ matrix.model }}
+          path: build/source-results-${{ matrix.model }}.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: RapidOcrEmbed-${{ matrix.model }}-windows-x64
@@ -92,7 +165,7 @@ jobs:
 
   release:
     name: Publish release
-    if: startsWith(github.ref, 'refs/tags/v') && github.event_name != 'pull_request'
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:

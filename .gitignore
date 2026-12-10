@@ -1,8 +1,7 @@
-# Build artifacts
-build/
-dist/
-out/
-output/
+# Downloaded models and build outputs
+/models/
+/build/
+/dist/
 *.obj
 *.o
 *.exe
@@ -14,24 +13,14 @@ output/
 *.ilk
 *.exp
 
-# Qt build artifacts
-moc_*.cpp
-qrc_*.cpp
-ui_*.h
-*.pro.user
-.qmake.stash
-Makefile*
-*.Debug
-*.Release
-
-# Python cache
+# Python
 __pycache__/
-*.pyc
-*.pyo
-venv/
+*.py[cod]
 .venv/
+venv/
+.ruff_cache/
 
-# IDE files
+# IDE and generated projects
 .vs/
 .vscode/
 .idea/
@@ -39,25 +28,9 @@ venv/
 *.sln
 *.vcxproj*
 
-# OS files
+# OS and temporary files
 .DS_Store
 Thumbs.db
 Desktop.ini
-
-# Logs and temp
 *.log
 *.tmp
-
-# Large binary dependencies (download from Releases)
-RapidOcrEmbed/onnxruntime-static/
-RapidOcrEmbed/opencv-static/
-RapidOcrEmbed/MNN_lib/
-RapidOcrEmbed/win-*/
-RapidOcrEmbed/模型转二进制/models/
-
-# Auto-generated model headers
-RapidOcrEmbed/include/models/
-
-# Build outputs in subdirectories
-ocr-qt-cpp/debug/
-ocr-qt-cpp/release/
