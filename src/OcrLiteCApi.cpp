@@ -87,9 +87,9 @@ _QM_OCR_API OCR_HANDLE OcrInitEmbedded(int nThreads) try {
     try {
         pOcrObj->OcrObj.initTableModel();
     } catch (const std::exception &e) {
-        printf("Warning: Table model init failed (OCR still available): %s\n", e.what());
+        fprintf(stderr, "Warning: Table model init failed (OCR still available): %s\n", e.what());
     } catch (...) {
-        printf("Warning: Table model init failed (OCR still available)\n");
+        fprintf(stderr, "Warning: Table model init failed (OCR still available)\n");
     }
     return pOcrObj.release();
 } catch (...) {
@@ -386,9 +386,9 @@ _QM_OCR_API OCR_HANDLE OcrInitTableEmbedded(int nThreads) try {
     try {
         pOcrObj->OcrObj.initTableModel();
     } catch (const std::exception &e) {
-        printf("Warning: Table model init failed: %s\n", e.what());
+        fprintf(stderr, "Warning: Table model init failed: %s\n", e.what());
     } catch (...) {
-        printf("Warning: Table model init failed\n");
+        fprintf(stderr, "Warning: Table model init failed\n");
     }
     return pOcrObj.release();
 } catch (...) {

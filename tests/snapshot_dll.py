@@ -27,6 +27,10 @@ init = bind("OcrInitEmbedded", c.c_void_p, c.c_int)
 detect = bind("OcrDetectMemEx", c.c_int, c.c_void_p, c.c_char_p, c.c_int, c.POINTER(OcrParam))
 table = bind("OcrDetectTableMem", c.c_byte, c.c_void_p, c.c_char_p, c.c_int, c.POINTER(OcrParam))
 bind("OcrSetTableMode", None, c.c_void_p, c.c_int)
+bind("OcrSetLayoutStrategy", None, c.c_void_p, c.c_char_p)
+bind("OcrGetLayoutStrategy", c.c_int, c.c_void_p, c.c_char_p, c.c_int)
+bind("OcrGetLayoutStrategyCount", c.c_int)
+bind("OcrGetLayoutStrategyInfo", c.c_int, c.c_int, *([c.c_char_p, c.c_int] * 3))
 bind("OcrGetBlockText", c.c_int, c.c_void_p, c.c_int, c.c_char_p, c.c_int)
 bind("OcrGetBlockBox", c.c_int, c.c_void_p, c.c_int, c.POINTER(c.c_int))
 bind("OcrGetBlockCharScores", c.c_int, c.c_void_p, c.c_int, c.POINTER(c.c_float), c.c_int)
@@ -81,6 +85,15 @@ try:
                     ]
                 )
             result[f"{fixture}/{angle}"] = [text("OcrGetResult"), blocks]
+    for fixture in ("mixed-text.jpg", "text-page.jpg"):
+        data = (root / "tests" / "fixtures" / fixture).read_bytes()
+        for index in range(d.OcrGetLayoutStrategyCount()):
+            key = c.create_string_buffer(64)
+            assert d.OcrGetLayoutStrategyInfo(index, key, len(key), None, 0, None, 0)
+            d.OcrSetLayoutStrategy(h, key.value)
+            assert detect(h, data, len(data), c.byref(p)) > 0
+            assert text("OcrGetLayoutStrategy") == "", "Layout was not consumed"
+            result[f"{fixture}/layout/{key.value.decode('ascii')}"] = text("OcrGetResult")
     p = OcrParam(50, 1024, 0.6, 0.3, 2.0, 1)
     for fixture in ("table-form.jpg", "table-rotated.jpg"):
         data = (root / "tests" / "fixtures" / fixture).read_bytes()

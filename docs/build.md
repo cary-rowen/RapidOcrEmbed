@@ -25,6 +25,9 @@ need `/FORCE:MULTIPLE`.
 [`cmake/onnxruntime-install.patch`](https://github.com/cary-rowen/RapidOcrEmbed/blob/main/cmake/onnxruntime-install.patch)
 corrects installation of the ONNX Runtime static package and its dependencies;
 it does not change inference code.
+[`cmake/mnn-logging.patch`](https://github.com/cary-rowen/RapidOcrEmbed/blob/main/cmake/mnn-logging.patch)
+restricts the CPU capability banner to verbose builds and sends MNN diagnostics
+to standard error. Successful DLL calls do not print recognition data or debug logs.
 
 [`scripts/download_models.py`](https://github.com/cary-rowen/RapidOcrEmbed/blob/main/scripts/download_models.py)
 downloads official pretrained ONNX weights and dictionary configurations from
@@ -61,7 +64,7 @@ location, pass `--work-dir` to `build_dependencies.py` and set `OCR_DEPS_DIR` to
 that directory's `install` subdirectory before running `build.py`.
 
 The dependency work directory is managed by the build script. Each run restores
-the pinned source commits and applies the current patch, discarding tracked
+the pinned source commits and applies the current patches, discarding tracked
 source edits in that directory. CMake is configured with `--fresh` to discard
 cached settings and package locations while retaining build outputs. Model
 conversion runs again on each DLL build. A failed dependency build does not
@@ -90,8 +93,8 @@ Validated ZIP artifacts contain:
 - English and Chinese build guides, the project license and attribution notices.
 - `SHA256SUMS.txt`, containing the DLL's SHA-256 checksum.
 - `build-manifest.json`, recording dependency source commits, CMake version,
-  configure commands and the ONNX Runtime patch checksum.
-- The applied patch, dependency license texts and ONNX Runtime's third-party
+  configure commands and dependency patch checksums.
+- The applied patches, dependency license texts and ONNX Runtime's third-party
   notices. `LICENSES/onnxruntime-dependencies.txt` records its dependency sources.
 
 Pushing a `v*` tag creates a GitHub Release only after both variants pass.

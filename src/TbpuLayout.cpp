@@ -13,7 +13,6 @@
 #include <cmath>
 #include <cstdint>
 #include <functional>
-#include <iostream>
 #include <limits>
 #include <memory>
 #include <string>
@@ -749,7 +748,6 @@ class FineSort {
     static std::vector<TextBlock *> sortRegion(const std::vector<TextBlock *> &region_blocks,
                                                const std::unordered_map<TextBlock *, Nbbox> &nbMap,
                                                const Params &params = Params()) {
-
         if (region_blocks.size() < 2) {
             return region_blocks;
         }
@@ -794,7 +792,6 @@ class FineSort {
     static std::vector<NormBox>
     convertToNormBoxes(const std::vector<TextBlock *> &region_blocks,
                        const std::unordered_map<TextBlock *, Nbbox> &nbMap) {
-
         std::vector<NormBox> boxes;
         boxes.reserve(region_blocks.size());
 
@@ -843,7 +840,6 @@ class FineSort {
 
     static std::tuple<double, double, double> determineCloseness(const NormBox &box0,
                                                                  const NormBox &box1) {
-
         double col_align = alignment(box0.x1, box0.x2, box1.x1, box1.x2);
         double row_align = alignment(box0.y1, box0.y2, box1.y1, box1.y2);
 
@@ -871,7 +867,6 @@ class FineSort {
                                                        const std::vector<NormBox> &boxes,
                                                        bool horizontal_overlap,
                                                        double epsilon = 0.1) {
-
         int best_idx = -1;
         double best_align = -1.0;
         double best_gap = 99.0;
@@ -1005,7 +1000,6 @@ class FineSort {
 
     static std::vector<int> sortRegionsFull(std::vector<NormBox> &boxes, const Params &params,
                                             double avg_font_height, double avg_char_width) {
-
         int n = (int)boxes.size();
         if (n < 2) {
             std::vector<int> result;
@@ -1156,27 +1150,9 @@ class ParagraphParse {
         : get_info_(std::move(get_info)), set_end_(std::move(set_end)) {}
 
     void run(const std::vector<void *> &text_blocks) {
-        std::cerr << "[layout] ParagraphParse.run start: text_blocks.size=" << text_blocks.size()
-                  << std::endl;
+        std::vector<PpUnit> units = getUnits(text_blocks);
 
-        try {
-            std::cerr << "[layout] ParagraphParse.run: calling getUnits..." << std::endl;
-            std::vector<PpUnit> units = getUnits(text_blocks);
-            std::cerr << "[layout] ParagraphParse.run: getUnits returned, units.size="
-                      << units.size() << std::endl;
-
-            std::cerr << "[layout] ParagraphParse.run: calling parse..." << std::endl;
-            parse(units);
-            std::cerr << "[layout] ParagraphParse.run: parse done" << std::endl;
-
-            std::cerr << "[layout] ParagraphParse.run SUCCESS" << std::endl;
-        } catch (const std::exception &e) {
-            std::cerr << "[layout] ParagraphParse.run EXCEPTION: " << e.what() << std::endl;
-            throw;
-        } catch (...) {
-            std::cerr << "[layout] ParagraphParse.run UNKNOWN EXCEPTION" << std::endl;
-            throw;
-        }
+        parse(units);
     }
 
   private:
@@ -1190,67 +1166,38 @@ class ParagraphParse {
     double TH = TBPU_TH;
 
     std::vector<PpUnit> getUnits(const std::vector<void *> &text_blocks) {
-        std::cerr << "[layout] ParagraphParse.getUnits start: text_blocks.size="
-                  << text_blocks.size() << std::endl;
-
         std::vector<PpUnit> units;
         units.reserve(text_blocks.size());
 
         for (size_t i = 0; i < text_blocks.size(); ++i) {
             void *tb = text_blocks[i];
-            std::cerr << "[layout] getUnits[" << i << "]: processing handle=" << tb << std::endl;
 
-            try {
-                auto info = get_info_(tb);
-                std::cerr << "[layout] getUnits[" << i << "]: get_info returned" << std::endl;
+            auto info = get_info_(tb);
 
-                Nbbox b = std::get<0>(info);
-                std::cerr << "[layout] getUnits[" << i << "]: bbox: x0=" << b.x0 << ", y0=" << b.y0
-                          << ", x1=" << b.x1 << ", y1=" << b.y1 << std::endl;
+            Nbbox b = std::get<0>(info);
 
-                PpUnit u;
-                u.bbox[0] = b.x0;
-                u.bbox[1] = b.y0;
-                u.bbox[2] = b.x1;
-                u.bbox[3] = b.y1;
-                u.cFirst = std::get<1>(info);
-                u.cLast = std::get<2>(info);
-                u.handle = tb;
+            PpUnit u;
+            u.bbox[0] = b.x0;
+            u.bbox[1] = b.y0;
+            u.bbox[2] = b.x1;
+            u.bbox[3] = b.y1;
+            u.cFirst = std::get<1>(info);
+            u.cLast = std::get<2>(info);
+            u.handle = tb;
 
-                std::cerr << "[layout] getUnits[" << i << "]: cFirst=" << u.cFirst
-                          << ", cLast=" << u.cLast << std::endl;
-
-                units.push_back(u);
-                std::cerr << "[layout] getUnits[" << i
-                          << "]: added to units, current size=" << units.size() << std::endl;
-
-            } catch (const std::exception &e) {
-                std::cerr << "[layout] getUnits[" << i << "] EXCEPTION: " << e.what() << std::endl;
-                throw;
-            } catch (...) {
-                std::cerr << "[layout] getUnits[" << i << "] UNKNOWN EXCEPTION" << std::endl;
-                throw;
-            }
+            units.push_back(u);
         }
 
-        std::cerr << "[layout] ParagraphParse.getUnits done: units.size=" << units.size()
-                  << std::endl;
         return units;
     }
 
     void parse(std::vector<PpUnit> &units) {
-        std::cerr << "[layout] ParagraphParse.parse start: units.size=" << units.size()
-                  << std::endl;
-
         if (units.empty()) {
-            std::cerr << "[layout] ParagraphParse.parse: units empty, return" << std::endl;
             return;
         }
 
-        std::cerr << "[layout] ParagraphParse.parse: sorting units..." << std::endl;
         std::stable_sort(units.begin(), units.end(),
                          [](const PpUnit &a, const PpUnit &b) { return a.bbox[1] < b.bbox[1]; });
-        std::cerr << "[layout] ParagraphParse.parse: sorted" << std::endl;
 
         double para_l = units[0].bbox[0];
         double para_top = units[0].bbox[1];
@@ -1717,179 +1664,88 @@ static void strategyMultiLine(std::vector<TextBlock> &blocks) {
 }
 
 static void strategyMultiPara(std::vector<TextBlock> &blocks) {
-    try {
-        std::cerr << "[layout] strategyMultiPara start: blocks=" << blocks.size() << std::endl;
+    Preprocessed pp = linePreprocessing(blocks);
 
-        Preprocessed pp = linePreprocessing(blocks);
-        std::cerr << "[layout] linePreprocessing done: tbs=" << pp.tbs.size()
-                  << ", nbboxes=" << pp.nbboxes.size() << std::endl;
+    if (pp.tbs.empty()) {
+        blocks.clear();
+        return;
+    }
 
-        if (pp.tbs.empty()) {
-            std::cerr << "[layout] pp.tbs empty, clear blocks" << std::endl;
-            blocks.clear();
-            return;
-        }
+    std::unordered_map<TextBlock *, Nbbox> nbMap;
+    nbMap.reserve(pp.tbs.size());
+    for (size_t i = 0; i < pp.tbs.size(); ++i) {
+        nbMap[pp.tbs[i]] = pp.nbboxes[i];
+    }
 
-        std::unordered_map<TextBlock *, Nbbox> nbMap;
-        nbMap.reserve(pp.tbs.size());
-        for (size_t i = 0; i < pp.tbs.size(); ++i) {
-            nbMap[pp.tbs[i]] = pp.nbboxes[i];
-        }
-        std::cerr << "[layout] nbMap created: size=" << nbMap.size() << std::endl;
+    GapTree gtree([&nbMap](TextBlock *tb) -> Nbbox { return nbMap.at(tb); });
 
-        GapTree gtree([&nbMap](TextBlock *tb) -> Nbbox {
+    std::vector<TextBlock *> sorted = gtree.sort(pp.tbs);
+
+    std::vector<std::vector<TextBlock *>> nodes = gtree.getNodesTextBlocks();
+
+    FineSort::Params fine_params;
+    std::vector<std::vector<TextBlock *>> sorted_nodes;
+
+    for (size_t nodeIdx = 0; nodeIdx < nodes.size(); ++nodeIdx) {
+        std::vector<TextBlock *> &region_blocks = nodes[nodeIdx];
+
+        if (region_blocks.size() > 1) {
             try {
-                return nbMap.at(tb);
-            } catch (const std::exception &e) {
-                std::cerr << "[layout] ERROR in GapTree get_bbox: " << e.what() << std::endl;
-                throw;
-            }
-        });
-        std::cerr << "[layout] GapTree created" << std::endl;
-
-        std::cerr << "[layout] calling GapTree.sort..." << std::endl;
-        std::vector<TextBlock *> sorted = gtree.sort(pp.tbs);
-        std::cerr << "[layout] GapTree.sort done: sorted.size=" << sorted.size() << std::endl;
-
-        std::cerr << "[layout] calling GapTree.getNodesTextBlocks..." << std::endl;
-        std::vector<std::vector<TextBlock *>> nodes = gtree.getNodesTextBlocks();
-        std::cerr << "[layout] GapTree.getNodesTextBlocks done: nodes.size=" << nodes.size()
-                  << std::endl;
-
-        FineSort::Params fine_params;
-        std::vector<std::vector<TextBlock *>> sorted_nodes;
-        std::cerr << "[layout] processing nodes with FineSort..." << std::endl;
-
-        for (size_t nodeIdx = 0; nodeIdx < nodes.size(); ++nodeIdx) {
-            std::vector<TextBlock *> &region_blocks = nodes[nodeIdx];
-            std::cerr << "[layout] node[" << nodeIdx
-                      << "]: region_blocks.size=" << region_blocks.size() << std::endl;
-
-            if (region_blocks.size() > 1) {
-                std::cerr << "[layout] calling FineSort.sortRegion for node[" << nodeIdx << "]..."
-                          << std::endl;
-                try {
-                    std::vector<TextBlock *> region_sorted =
-                        FineSort::sortRegion(region_blocks, nbMap, fine_params);
-                    std::cerr << "[layout] FineSort.sortRegion done: region_sorted.size="
-                              << region_sorted.size() << std::endl;
-                    sorted_nodes.push_back(std::move(region_sorted));
-                } catch (const std::exception &e) {
-                    std::cerr << "[layout] FineSort.sortRegion FAILED for node[" << nodeIdx
-                              << "]: " << e.what() << std::endl;
-                    sorted_nodes.push_back(std::move(region_blocks));
-                }
-            } else {
-                std::cerr << "[layout] node[" << nodeIdx << "] has only 1 block, skip FineSort"
-                          << std::endl;
+                std::vector<TextBlock *> region_sorted =
+                    FineSort::sortRegion(region_blocks, nbMap, fine_params);
+                sorted_nodes.push_back(std::move(region_sorted));
+            } catch (const std::exception &) {
                 sorted_nodes.push_back(std::move(region_blocks));
             }
+        } else {
+            sorted_nodes.push_back(std::move(region_blocks));
         }
-        std::cerr << "[layout] FineSort processing done: sorted_nodes.size=" << sorted_nodes.size()
-                  << std::endl;
-
-        auto get_info = [&nbMap](void *handle) -> std::tuple<Nbbox, uint32_t, uint32_t> {
-            try {
-                std::cerr << "[layout] get_info lambda: handle=" << handle << std::endl;
-
-                TextBlock *tb = static_cast<TextBlock *>(handle);
-                std::cerr << "[layout] get_info lambda: tb=" << tb << ", tb->text='" << tb->text
-                          << "'" << std::endl;
-
-                std::cerr << "[layout] get_info lambda: accessing nbMap..." << std::endl;
-                Nbbox nb = nbMap.at(tb);
-                std::cerr << "[layout] get_info lambda: nbMap.at() returned: x0=" << nb.x0
-                          << ", y0=" << nb.y0 << ", x1=" << nb.x1 << ", y1=" << nb.y1 << std::endl;
-
-                std::cerr << "[layout] get_info lambda: calling utf8FirstCodepoint..." << std::endl;
-                uint32_t first = utf8FirstCodepoint(tb->text);
-                std::cerr << "[layout] get_info lambda: utf8FirstCodepoint returned: " << first
-                          << std::endl;
-
-                std::cerr << "[layout] get_info lambda: calling utf8LastCodepoint..." << std::endl;
-                uint32_t last = utf8LastCodepoint(tb->text);
-                std::cerr << "[layout] get_info lambda: utf8LastCodepoint returned: " << last
-                          << std::endl;
-
-                std::cerr << "[layout] get_info lambda: creating tuple..." << std::endl;
-                auto result = std::make_tuple(nb, first, last);
-                std::cerr << "[layout] get_info lambda: tuple created, returning" << std::endl;
-
-                return result;
-            } catch (const std::exception &e) {
-                std::cerr << "[layout] ERROR in get_info lambda: " << e.what() << std::endl;
-                throw;
-            } catch (...) {
-                std::cerr << "[layout] UNKNOWN ERROR in get_info lambda" << std::endl;
-                throw;
-            }
-        };
-
-        auto set_end = [](void *handle, const std::string &end) {
-            try {
-                std::cerr << "[layout] set_end lambda: handle=" << handle << ", end='" << end << "'"
-                          << std::endl;
-
-                TextBlock *tb = static_cast<TextBlock *>(handle);
-                std::cerr << "[layout] set_end lambda: tb=" << tb << std::endl;
-
-                tb->end = end;
-                std::cerr << "[layout] set_end lambda: tb->end set successfully" << std::endl;
-            } catch (const std::exception &e) {
-                std::cerr << "[layout] ERROR in set_end lambda: " << e.what() << std::endl;
-                throw;
-            } catch (...) {
-                std::cerr << "[layout] UNKNOWN ERROR in set_end lambda" << std::endl;
-                throw;
-            }
-        };
-
-        std::cerr << "[layout] creating ParagraphParse..." << std::endl;
-        ParagraphParse pp_parser(get_info, set_end);
-        std::cerr << "[layout] ParagraphParse created" << std::endl;
-
-        std::cerr << "[layout] running ParagraphParse for each node..." << std::endl;
-        for (size_t nodeIdx = 0; nodeIdx < sorted_nodes.size(); ++nodeIdx) {
-            std::vector<TextBlock *> &tbs = sorted_nodes[nodeIdx];
-            std::cerr << "[layout] ParagraphParse node[" << nodeIdx << "]: tbs.size=" << tbs.size()
-                      << std::endl;
-
-            std::vector<void *> handles;
-            handles.reserve(tbs.size());
-            for (TextBlock *tb : tbs)
-                handles.push_back(tb);
-
-            try {
-                pp_parser.run(handles);
-                std::cerr << "[layout] ParagraphParse node[" << nodeIdx << "] done" << std::endl;
-            } catch (const std::exception &e) {
-                std::cerr << "[layout] ParagraphParse FAILED for node[" << nodeIdx
-                          << "]: " << e.what() << std::endl;
-                for (TextBlock *tb : tbs) {
-                    tb->end = "\n";
-                }
-            }
-        }
-
-        std::cerr << "[layout] building result..." << std::endl;
-        std::vector<TextBlock> result;
-        for (std::vector<TextBlock *> &tbs : sorted_nodes) {
-            for (TextBlock *tb : tbs) {
-                result.push_back(std::move(*tb));
-            }
-        }
-        blocks.swap(result);
-
-        std::cerr << "[layout] strategyMultiPara success: output blocks=" << blocks.size()
-                  << std::endl;
-
-    } catch (const std::exception &e) {
-        std::cerr << "[layout] EXCEPTION in strategyMultiPara: " << e.what() << std::endl;
-        throw;
-    } catch (...) {
-        std::cerr << "[layout] UNKNOWN EXCEPTION in strategyMultiPara" << std::endl;
-        throw;
     }
+
+    auto get_info = [&nbMap](void *handle) -> std::tuple<Nbbox, uint32_t, uint32_t> {
+        TextBlock *tb = static_cast<TextBlock *>(handle);
+
+        Nbbox nb = nbMap.at(tb);
+
+        uint32_t first = utf8FirstCodepoint(tb->text);
+
+        uint32_t last = utf8LastCodepoint(tb->text);
+
+        return std::make_tuple(nb, first, last);
+    };
+
+    auto set_end = [](void *handle, const std::string &end) {
+        TextBlock *tb = static_cast<TextBlock *>(handle);
+
+        tb->end = end;
+    };
+
+    ParagraphParse pp_parser(get_info, set_end);
+
+    for (size_t nodeIdx = 0; nodeIdx < sorted_nodes.size(); ++nodeIdx) {
+        std::vector<TextBlock *> &tbs = sorted_nodes[nodeIdx];
+
+        std::vector<void *> handles;
+        handles.reserve(tbs.size());
+        for (TextBlock *tb : tbs)
+            handles.push_back(tb);
+
+        try {
+            pp_parser.run(handles);
+        } catch (const std::exception &) {
+            for (TextBlock *tb : tbs) {
+                tb->end = "\n";
+            }
+        }
+    }
+
+    std::vector<TextBlock> result;
+    for (std::vector<TextBlock *> &tbs : sorted_nodes) {
+        for (TextBlock *tb : tbs) {
+            result.push_back(std::move(*tb));
+        }
+    }
+    blocks.swap(result);
 }
 
 static void strategyMultiNone(std::vector<TextBlock> &blocks) {
@@ -1939,73 +1795,27 @@ static void strategyMultiNone(std::vector<TextBlock> &blocks) {
 // ============================================================
 
 void applyLayout(std::vector<TextBlock> &blocks, const std::string &strategyKey) {
-    try {
-        std::cerr << "[layout] applyLayout start: blocks=" << blocks.size()
-                  << ", strategy=" << strategyKey << std::endl;
+    if (blocks.empty()) {
+        return;
+    }
 
-        if (blocks.empty()) {
-            std::cerr << "[layout] blocks empty, skip" << std::endl;
-            return;
-        }
-
-        for (size_t i = 0; i < blocks.size(); ++i) {
-            const TextBlock &b = blocks[i];
-            std::cerr << "[layout] block[" << i << "]: text='" << b.text << "', boxPoint.size=4"
-                      << ", boxScore=" << b.boxScore << std::endl;
-
-            for (int j = 0; j < 4; ++j) {
-                if (b.boxPoint[j].x < 0 || b.boxPoint[j].x > 10000 || b.boxPoint[j].y < 0 ||
-                    b.boxPoint[j].y > 10000) {
-                    std::cerr << "[layout] WARNING: block[" << i << "] boxPoint[" << j
-                              << "] has unusual value: (" << b.boxPoint[j].x << ", "
-                              << b.boxPoint[j].y << ")" << std::endl;
-                }
-            }
-        }
-
-        std::cerr << "[layout] calling strategy function..." << std::endl;
-
-        if (strategyKey == "multi_para") {
-            std::cerr << "[layout] strategy: multi_para" << std::endl;
-            strategyMultiPara(blocks);
-        } else if (strategyKey == "multi_line") {
-            std::cerr << "[layout] strategy: multi_line" << std::endl;
-            strategyMultiLine(blocks);
-        } else if (strategyKey == "multi_none") {
-            std::cerr << "[layout] strategy: multi_none" << std::endl;
-            strategyMultiNone(blocks);
-        } else if (strategyKey == "single_para") {
-            std::cerr << "[layout] strategy: single_para" << std::endl;
-            strategySinglePara(blocks);
-        } else if (strategyKey == "single_line") {
-            std::cerr << "[layout] strategy: single_line" << std::endl;
-            strategySingleLine(blocks);
-        } else if (strategyKey == "single_none") {
-            std::cerr << "[layout] strategy: single_none" << std::endl;
-            strategySingleNone(blocks);
-        } else if (strategyKey == "single_code") {
-            std::cerr << "[layout] strategy: single_code" << std::endl;
-            strategySingleCode(blocks);
-        } else if (strategyKey == "single_vertical") {
-            std::cerr << "[layout] strategy: single_vertical" << std::endl;
-            strategySingleVertical(blocks);
-        } else {
-            std::cerr << "[layout] WARNING: unknown strategy '" << strategyKey
-                      << "', fallback to multi_para" << std::endl;
-            strategyMultiPara(blocks);
-        }
-
-        std::cerr << "[layout] applyLayout success, output blocks=" << blocks.size() << std::endl;
-
-    } catch (const std::exception &e) {
-        std::cerr << "[layout] EXCEPTION in applyLayout: " << e.what() << std::endl;
-        std::cerr << "[layout] strategy=" << strategyKey << ", blocks=" << blocks.size()
-                  << std::endl;
-        throw;
-    } catch (...) {
-        std::cerr << "[layout] UNKNOWN EXCEPTION in applyLayout" << std::endl;
-        std::cerr << "[layout] strategy=" << strategyKey << ", blocks=" << blocks.size()
-                  << std::endl;
-        throw;
+    if (strategyKey == "multi_para") {
+        strategyMultiPara(blocks);
+    } else if (strategyKey == "multi_line") {
+        strategyMultiLine(blocks);
+    } else if (strategyKey == "multi_none") {
+        strategyMultiNone(blocks);
+    } else if (strategyKey == "single_para") {
+        strategySinglePara(blocks);
+    } else if (strategyKey == "single_line") {
+        strategySingleLine(blocks);
+    } else if (strategyKey == "single_none") {
+        strategySingleNone(blocks);
+    } else if (strategyKey == "single_code") {
+        strategySingleCode(blocks);
+    } else if (strategyKey == "single_vertical") {
+        strategySingleVertical(blocks);
+    } else {
+        strategyMultiPara(blocks);
     }
 }

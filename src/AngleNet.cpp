@@ -36,19 +36,15 @@ void AngleNet::initModel(const std::string &pathStr) {
 
 #ifdef __EMBEDDED_MODELS__
 void AngleNet::initModel(const unsigned char *modelData, size_t modelSize) {
-    printf("AngleNet: Loading embedded model, size=%zu bytes\n", modelSize);
     net = MNN::Interpreter::createFromBuffer(modelData, modelSize);
     if (!net) {
-        printf("AngleNet: Failed to create interpreter from buffer\n");
         throw std::runtime_error("Failed to create MNN interpreter for cls model");
     }
     net->setSessionMode(MNN::Interpreter::Session_Release);
     session = net->createSession(config);
     if (!session) {
-        printf("AngleNet: Failed to create session\n");
         throw std::runtime_error("Failed to create MNN session for cls model");
     }
-    printf("AngleNet: Model initialized successfully\n");
 }
 #endif
 

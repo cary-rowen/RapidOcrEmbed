@@ -21,6 +21,9 @@ SDK、Python 和 CMake，不重新构建操作系统或编译工具链。
 MNN 的私有 FlatBuffers 符号使用独立命名空间，DLL 不需要 `/FORCE:MULTIPLE`。
 [`cmake/onnxruntime-install.patch`](https://github.com/cary-rowen/RapidOcrEmbed/blob/main/cmake/onnxruntime-install.patch)
 修正 ONNX Runtime 静态包及其依赖的安装方式，不修改推理代码。
+[`cmake/mnn-logging.patch`](https://github.com/cary-rowen/RapidOcrEmbed/blob/main/cmake/mnn-logging.patch)
+将 CPU 能力信息限制为详细日志构建，并把 MNN 诊断信息输出到标准错误。
+成功的 DLL 调用不会打印识别数据或调试日志。
 
 [`scripts/download_models.py`](https://github.com/cary-rowen/RapidOcrEmbed/blob/main/scripts/download_models.py)
 从固定的 Hugging Face 提交下载官方预训练 ONNX 权重和字典配置。
@@ -76,7 +79,7 @@ DLL 编译目录为 `build/windows-x64-small` 和 `build/windows-x64-medium`，
 - DLL、导入库、`OcrLiteCApi.h` 和 `ocr.py`。
 - 中英文构建指南、项目许可证和归属声明。
 - `SHA256SUMS.txt`，记录 DLL 的 SHA-256 校验值。
-- `build-manifest.json`，记录依赖源码提交、CMake 版本、配置命令和 ONNX Runtime 补丁校验值。
+- `build-manifest.json`，记录依赖源码提交、CMake 版本、配置命令和三方依赖补丁校验值。
 - 已应用的补丁、依赖许可证和 ONNX Runtime 第三方声明。
   `LICENSES/onnxruntime-dependencies.txt` 记录其依赖来源。
 

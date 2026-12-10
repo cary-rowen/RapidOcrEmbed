@@ -109,7 +109,7 @@ application or model quantization.
 include/                 Public C API and internal C++ headers
 src/                     OCR, table recognition and C API implementation
 scripts/                 Dependency builds, model downloads and DLL builds
-cmake/                   ONNX Runtime installation patch
+cmake/                   Dependency patches
 third_party/img2table/   Bordered-table detection sources used by the DLL
 tests/                   Build, API, lifecycle and recognition regression tests
 tests/fixtures/          Text and table test images

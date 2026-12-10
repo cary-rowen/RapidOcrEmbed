@@ -1,0 +1,27 @@
+diff --git a/include/MNN/MNNDefine.h b/include/MNN/MNNDefine.h
+--- a/include/MNN/MNNDefine.h
++++ b/include/MNN/MNNDefine.h
+@@ -36,8 +36,8 @@
+ #define MNN_PRINT(format, ...) syslog(LOG_WARNING, format, ##__VA_ARGS__); fprintf(stderr, format, ##__VA_ARGS__)
+ #define MNN_ERROR(format, ...) syslog(LOG_WARNING, format, ##__VA_ARGS__); fprintf(stderr, format, ##__VA_ARGS__)
+ #else
+-#define MNN_PRINT(format, ...) printf(format, ##__VA_ARGS__)
+-#define MNN_ERROR(format, ...) printf(format, ##__VA_ARGS__)
++#define MNN_PRINT(format, ...) fprintf(stderr, format, ##__VA_ARGS__)
++#define MNN_ERROR(format, ...) fprintf(stderr, format, ##__VA_ARGS__)
+ #endif
+ 
+ #ifdef DEBUG
+diff --git a/source/backend/cpu/CPURuntime.cpp b/source/backend/cpu/CPURuntime.cpp
+--- a/source/backend/cpu/CPURuntime.cpp
++++ b/source/backend/cpu/CPURuntime.cpp
+@@ -1779,7 +1779,9 @@
+     cpuinfo_isa->dot = true;
+ #endif
+ 
++#ifdef LOG_VERBOSE
+     MNN_PRINT("The device supports: i8sdot:%d, fp16:%d, i8mm: %d, sve2: %d, sme2: %d, perfCores: %d\n",
+             cpuinfo_isa->dot, cpuinfo_isa->fp16arith, cpuinfo_isa->i8mm, cpuinfo_isa->sve2, cpuinfo_isa->sme2, cpuinfo_isa->perfCoreNumber);
++#endif
+     return;
+ }

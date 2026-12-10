@@ -87,10 +87,6 @@ void TableNet::loadDict(const std::string &dictPath) {
     if (nextDict.empty())
         throw std::runtime_error("TableNet: Empty dictionary");
     charDict.swap(nextDict);
-    fprintf(stderr, "[TableNet] loadDict: %d entries loaded\n", (int)charDict.size());
-    for (int i = 0; i < (int)charDict.size(); i++) {
-        fprintf(stderr, "  [%d]='%s' (len=%d)\n", i, charDict[i].c_str(), (int)charDict[i].size());
-    }
 }
 
 #ifdef __EMBEDDED_MODELS__
@@ -149,14 +145,6 @@ TableResult TableNet::decodeOutput(std::vector<Ort::Value> &outputs, int origWid
     int sosIdx = 0;
     int eosIdx = (int)fullDict.size() - 1;
 
-    fprintf(stderr, "[TableNet] dict size=%d, seqLen=%d, numCls=%d\n", (int)fullDict.size(), seqLen,
-            numCls);
-    fprintf(stderr, "[TableNet] fullDict: ");
-    for (int i = 0; i < (int)fullDict.size(); i++) {
-        fprintf(stderr, "[%d]=%s ", i, fullDict[i].c_str());
-    }
-    fprintf(stderr, "\n");
-
     std::vector<std::string> structureList;
     std::vector<float> scoreList;
 
@@ -178,11 +166,6 @@ TableResult TableNet::decodeOutput(std::vector<Ort::Value> &outputs, int origWid
             structureList.push_back(fullDict[maxIdx]);
             scoreList.push_back(maxVal);
         }
-    }
-
-    fprintf(stderr, "[TableNet] decoded %d structure tokens:\n", (int)structureList.size());
-    for (int i = 0; i < (int)structureList.size(); i++) {
-        fprintf(stderr, "  [%d] %s (score=%.4f)\n", i, structureList[i].c_str(), scoreList[i]);
     }
 
     if (!scoreList.empty()) {
@@ -228,19 +211,12 @@ TableResult TableNet::decodeOutput(std::vector<Ort::Value> &outputs, int origWid
     }
     html += "</table>";
 
-    fprintf(stderr, "[TableNet] assembled HTML (%d chars):\n%s\n", (int)html.size(), html.c_str());
-
     result.htmlStructure = html;
-
-    fprintf(stderr, "[TableNet] outputs.size()=%d, bData=%p, sData=%p\n", (int)outputs.size(),
-            (void *)bData, (void *)sData);
 
     if (bData != nullptr) {
         std::string tdToken = "<td>";
         std::string tdSpanToken = "<td";
         std::string tdEmptyToken = "<td></td>";
-
-        fprintf(stderr, "[TableNet] bData is valid, scanning %d tokens for bbox\n", seqLen);
 
         for (int i = 0; i < seqLen; i++) {
             int maxIdx = 0;
@@ -254,13 +230,6 @@ TableResult TableNet::decodeOutput(std::vector<Ort::Value> &outputs, int origWid
             }
             if (maxIdx < (int)fullDict.size()) {
                 std::string token = fullDict[maxIdx];
-                if (i < 5 || token.find("td") != std::string::npos) {
-                    fprintf(
-                        stderr,
-                        "  bbox_scan[%d] idx=%d token='%s' cmp_td=%d cmp_span=%d cmp_empty=%d\n", i,
-                        maxIdx, token.c_str(), (int)(token == tdToken), (int)(token == tdSpanToken),
-                        (int)(token == tdEmptyToken));
-                }
                 if (token == tdToken || token == tdSpanToken || token == tdEmptyToken) {
                     std::vector<int> bbox(8);
                     int maxDim = std::max(origWidth, origHeight);
@@ -549,8 +518,6 @@ static std::string autoCompleteTableHtml(const std::string &html) {
                 padStr += "<td>&nbsp;</td>"; // &nbsp; ensures border renders in Excel
             }
             result.insert(rowInfo[i].trEndPos, padStr);
-            fprintf(stderr, "[TableNet] auto-complete Row[%d]: padded %d cells (%d -> %d)\n", i,
-                    padCount, eff, maxEffCols);
         }
     }
 
@@ -779,15 +746,11 @@ static std::string addTableSizes(const std::string &html, const std::vector<Tabl
 
 void TableNet::fillCellTexts(TableResult &result, const std::vector<TextBlock> &ocrBlocks) {
     if (result.cellBoxes.empty() || ocrBlocks.empty()) {
-        fprintf(stderr, "[TableNet] fillCellTexts: cellBoxes=%d, ocrBlocks=%d, skip\n",
-                (int)result.cellBoxes.size(), (int)ocrBlocks.size());
         return;
     }
 
     int numCells = (int)result.cellBoxes.size();
     int numOcr = (int)ocrBlocks.size();
-
-    fprintf(stderr, "[TableNet] fillCellTexts: %d cells, %d OCR blocks\n", numCells, numOcr);
 
     // Convert cell boxes to [x0,y0,x1,y1] from 8-point
     std::vector<float> cellBBox4(numCells * 4);
@@ -829,8 +792,6 @@ void TableNet::fillCellTexts(TableResult &result, const std::vector<TextBlock> &
         ocrIndexMap.push_back(oi);
     }
     int numFilteredOcr = (int)ocrIndexMap.size();
-    fprintf(stderr, "[TableNet] filter_ocr_result: %d -> %d (tableTop=%.0f)\n", numOcr,
-            numFilteredOcr, tableTop);
 
     // Ported from MinerU TableMatch.match_result() + _select_best_cell_indices()
     // (matcher.py:132-159, matcher_utils.py:105-117).
@@ -859,11 +820,6 @@ void TableNet::fillCellTexts(TableResult &result, const std::vector<TextBlock> &
         int oi = ocrIndexMap[foi];
         if (bestCell >= 0) {
             cellToOcr[bestCell].push_back(oi);
-            fprintf(stderr, "  OCR[%d] '%s' -> Cell[%d] iou=%.4f dist=%.1f\n", oi,
-                    ocrBlocks[oi].text.c_str(), bestCell, bestIou, bestDist);
-        } else {
-            fprintf(stderr, "  OCR[%d] '%s' -> NO MATCH (no IoU > 1e-8)\n", oi,
-                    ocrBlocks[oi].text.c_str());
         }
     }
 
@@ -875,7 +831,6 @@ void TableNet::fillCellTexts(TableResult &result, const std::vector<TextBlock> &
                 cellTexts[ci] += " ";
             cellTexts[ci] += ocrBlocks[oi].text;
         }
-        fprintf(stderr, "  Cell[%d] text='%s'\n", ci, cellTexts[ci].c_str());
     }
 
     // Build final HTML: replace each <td></td> placeholder with proper
@@ -887,7 +842,6 @@ void TableNet::fillCellTexts(TableResult &result, const std::vector<TextBlock> &
     for (int ci = 0; ci < numCells; ci++) {
         pos = html.find(search, pos);
         if (pos == std::string::npos) {
-            fprintf(stderr, "  [WARN] Cell[%d]: cannot find <td></td> placeholder in HTML\n", ci);
             break;
         }
 
@@ -915,6 +869,4 @@ void TableNet::fillCellTexts(TableResult &result, const std::vector<TextBlock> &
     html = addTableSizes(html, result.cells);
 
     result.htmlStructure = html;
-    fprintf(stderr, "[TableNet] fillCellTexts done (auto-completed), HTML size=%d\n",
-            (int)html.size());
 }

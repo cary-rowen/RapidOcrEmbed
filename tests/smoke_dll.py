@@ -179,11 +179,15 @@ def main():
         assert "你好" in text.value.decode("utf-8"), (
             "Expected Chinese fixture text was not recognized"
         )
-        print(f"OCR result: {text.value.decode('utf-8')}")
         check_allocated("OcrGetResultMem", text.value)
         dll.OcrDetectMemEx.argtypes = [c.c_void_p, c.c_char_p, c.c_int, c.POINTER(OcrParam)]
         dll.OcrDetectMemEx.restype = c.c_int
         assert dll.OcrDetectMemEx(handle, data, len(data), c.byref(param)) > 0
+        dll.OcrSetLayoutStrategy.argtypes = [c.c_void_p, c.c_char_p]
+        dll.OcrSetLayoutStrategy.restype = None
+        dll.OcrSetLayoutStrategy(handle, b"multi_para")
+        assert dll.OcrDetectMemEx(handle, data, len(data), c.byref(param)) > 0
+        assert dll.OcrGetLayoutStrategy(handle, None, 0) == 0, "Layout was not consumed"
 
         data = (root / "tests" / "fixtures" / "table-form.jpg").read_bytes()
         assert dll.OcrDetectTableMem(handle, data, len(data), c.byref(param)), (

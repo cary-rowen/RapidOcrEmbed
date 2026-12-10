@@ -11,7 +11,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SOURCES = json.loads((ROOT / "dependencies.json").read_text(encoding="utf-8"))
-ORT_PATCH = ROOT.parent / "cmake" / "onnxruntime-install.patch"
+PATCHES = {
+    name: ROOT.parent / "cmake" / filename
+    for name, filename in (
+        ("mnn", "mnn-logging.patch"),
+        ("onnxruntime", "onnxruntime-install.patch"),
+    )
+}
 
 
 def run(*args):
@@ -37,9 +43,10 @@ def build(name, workspace, options, jobs, source_subdir="", targets=()):
     binary = workspace / "build" / name
     prefix = workspace / "install" / name
     checkout(SOURCES[name], source)
-    if name == "onnxruntime":
-        run("git", "-C", source, "apply", "--check", ORT_PATCH)
-        run("git", "-C", source, "apply", ORT_PATCH)
+    patch = PATCHES.get(name)
+    if patch:
+        run("git", "-C", source, "apply", "--check", patch)
+        run("git", "-C", source, "apply", patch)
     configure = [
         "cmake",
         "--fresh",
@@ -90,7 +97,8 @@ def build(name, workspace, options, jobs, source_subdir="", targets=()):
             shutil.copy2(header, prefix / "include")
         shutil.copy2(source / "cmake" / "deps.txt", prefix / "dependencies.txt")
         shutil.copy2(source / "ThirdPartyNotices.txt", prefix)
-        shutil.copy2(ORT_PATCH, prefix)
+    if patch:
+        shutil.copy2(patch, prefix)
     shutil.copy2(source / ("LICENSE.txt" if name == "mnn" else "LICENSE"), prefix / "LICENSE")
     return [str(arg) for arg in configure]
 
@@ -110,7 +118,9 @@ def main():
     manifest = {
         "sources": SOURCES,
         "configure": {},
-        "patches": {ORT_PATCH.name: hashlib.sha256(ORT_PATCH.read_bytes()).hexdigest()},
+        "patches": {
+            patch.name: hashlib.sha256(patch.read_bytes()).hexdigest() for patch in PATCHES.values()
+        },
     }
     manifest["configure"]["mnn"] = build(
         "mnn",

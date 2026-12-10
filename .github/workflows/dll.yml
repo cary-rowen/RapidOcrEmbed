@@ -109,10 +109,16 @@ jobs:
           Copy-Item 'build/source-deps/install/build-manifest.json' $package
           Copy-Item 'build/source-deps/install/onnxruntime/dependencies.txt' "$package/LICENSES/onnxruntime-dependencies.txt"
           Copy-Item 'build/source-deps/install/onnxruntime/onnxruntime-install.patch' $package
+          Copy-Item 'build/source-deps/install/mnn/mnn-logging.patch' $package
           Get-FileHash "$package/*.dll" -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $([IO.Path]::GetFileName($_.Path))" } | Set-Content "$package/SHA256SUMS.txt" -Encoding utf8
           Compress-Archive -Path "$package/*" -DestinationPath "$package.zip"
       - name: Test packaged DLL and import library
-        run: python tests/smoke_dll.py dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.dll dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.lib
+        run: |
+          $output = @(python tests/smoke_dll.py dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.dll dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.lib 2>&1)
+          $code = $LASTEXITCODE
+          $output
+          if ($code -ne 0) { exit $code }
+          if ($output.Count -ne 1 -or $output[0] -notmatch '^PASS:') { throw 'Unexpected DLL console output' }
       - name: Run the packaged Python example
         run: python dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/ocr.py --dll dist/RapidOcrEmbed-${{ matrix.model }}-windows-x64/RapidOcrOnnx_${{ matrix.model }}.dll tests/fixtures/mixed-text.jpg
       - name: Check the C header and import library
