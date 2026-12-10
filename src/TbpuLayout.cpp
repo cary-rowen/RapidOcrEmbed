@@ -1679,7 +1679,7 @@ static void strategyMultiPara(std::vector<TextBlock> &blocks) {
 
     GapTree gtree([&nbMap](TextBlock *tb) -> Nbbox { return nbMap.at(tb); });
 
-    std::vector<TextBlock *> sorted = gtree.sort(pp.tbs);
+    gtree.sort(pp.tbs);
 
     std::vector<std::vector<TextBlock *>> nodes = gtree.getNodesTextBlocks();
 
