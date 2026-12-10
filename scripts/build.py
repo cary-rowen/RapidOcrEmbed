@@ -216,9 +216,9 @@ def generate_embedded_models(version, models_dir, output_dir):
 
 
 def build_version(version, base_dir, models_dir):
-    headers = os.path.join(base_dir, "build", "generated", "models")
-    generate_embedded_models(version, models_dir, headers)
     binary = os.path.join(base_dir, "build", f"windows-x64-{version}")
+    headers = os.path.join(binary, "generated", "models")
+    generate_embedded_models(version, models_dir, headers)
     name = f"RapidOcrOnnx_{version}"
     configure = [
         "cmake", "-S", base_dir, "-B", binary,

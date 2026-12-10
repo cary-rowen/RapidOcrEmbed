@@ -2,6 +2,7 @@
 import argparse
 import ctypes as c
 from pathlib import Path
+import sys
 
 
 def recognize(dll_path, image_path, threads=2):
@@ -40,6 +41,7 @@ def main():
     args = parser.parse_args()
     if args.threads < 1:
         parser.error("--threads must be positive")
+    sys.stdout.reconfigure(encoding="utf-8")
     try:
         print(recognize(args.dll, args.image, args.threads))
     except (OSError, RuntimeError) as error:

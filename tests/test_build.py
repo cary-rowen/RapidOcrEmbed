@@ -32,6 +32,38 @@ class BuildTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     build_dependencies.checkout(source, Path(directory))
 
+    def test_checkout_restores_pinned_source_before_reapplying_patches(self):
+        with tempfile.TemporaryDirectory() as directory:
+            origin = Path(directory) / "origin"
+            origin.mkdir()
+            subprocess.run(["git", "init", "-q", str(origin)], check=True)
+            original = origin / "source.txt"
+            original.write_text("upstream")
+            subprocess.run(["git", "-C", str(origin), "add", "source.txt"], check=True)
+            subprocess.run(["git", "-C", str(origin), "-c", "user.name=Test", "-c",
+                            "user.email=test@example.invalid", "commit", "-qm", "upstream"], check=True)
+            revision = subprocess.check_output(["git", "-C", str(origin), "rev-parse", "HEAD"], text=True).strip()
+            source = {"repository": str(origin), "revision": revision}
+            cache = Path(directory) / "cache"
+            build_dependencies.checkout(source, cache)
+            (cache / "source.txt").write_text("previous patch")
+            build_dependencies.checkout(source, cache)
+            self.assertEqual((cache / "source.txt").read_text(), "upstream")
+
+    def test_building_another_variant_preserves_generated_models(self):
+        def generate(version, models, output):
+            Path(output).mkdir(parents=True, exist_ok=True)
+            (Path(output) / "model_rec.h").write_text(version)
+
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(build, "generate_embedded_models", side_effect=generate) as generation, \
+             patch.object(build.subprocess, "run") as configure:
+            configure.return_value.returncode = 1
+            build.build_version("small", directory, "models")
+            small_header = Path(generation.call_args.args[2]) / "model_rec.h"
+            build.build_version("medium", directory, "models")
+            self.assertEqual(small_header.read_text(), "small")
+
     def test_converter_failure_never_embeds_onnx_or_partial_output(self):
         for previous in (None, b"previous model"):
             with self.subTest(previous=previous), tempfile.TemporaryDirectory() as directory:

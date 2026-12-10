@@ -22,7 +22,7 @@ def checkout(source, destination):
         run("git", "init", destination)
         run("git", "-C", destination, "remote", "add", "origin", source["repository"])
     run("git", "-C", destination, "fetch", "--depth", "1", "origin", source["revision"])
-    run("git", "-C", destination, "checkout", "--detach", "FETCH_HEAD")
+    run("git", "-C", destination, "checkout", "--force", "--detach", "FETCH_HEAD")
     actual = subprocess.check_output(
         ["git", "-C", str(destination), "rev-parse", "HEAD"], text=True).strip()
     if actual != source["revision"]:
@@ -36,15 +36,14 @@ def build(name, workspace, options, jobs, source_subdir="", targets=()):
     prefix = workspace / "install" / name
     checkout(SOURCES[name], source)
     if name == "onnxruntime":
-        if subprocess.run(["git", "-C", str(source), "apply", "--reverse", "--check", str(ORT_PATCH)],
-                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
-            run("git", "-C", source, "apply", "--check", ORT_PATCH)
-            run("git", "-C", source, "apply", ORT_PATCH)
+        run("git", "-C", source, "apply", "--check", ORT_PATCH)
+        run("git", "-C", source, "apply", ORT_PATCH)
     configure = [
         "cmake", "-S", source / source_subdir, "-B", binary,
         "-G", "Visual Studio 17 2022", "-A", "x64", "-T", "v143,host=x64",
         "-DCMAKE_POLICY_DEFAULT_CMP0091=NEW", "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded",
         "-DCMAKE_CONFIGURATION_TYPES=Release", "-DBUILD_SHARED_LIBS=OFF",
+        "-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF", "-DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF",
         f"-DCMAKE_INSTALL_PREFIX={prefix.as_posix()}", *options,
     ]
     run(*configure)
@@ -61,11 +60,14 @@ def build(name, workspace, options, jobs, source_subdir="", targets=()):
         shutil.copy2(binary / "Release" / "MNNConvert.exe", prefix / "bin")
     else:
         run("cmake", "--install", binary, "--config", "Release")
+    if name == "opencv":
+        shutil.copy2(source / "3rdparty" / "libwebp" / "COPYING", prefix / "etc" / "licenses" / "libwebp-COPYING")
     if name == "onnxruntime":
         # ORT's static package references SafeInt but does not install its headers.
         for header in (binary / "_deps" / "safeint-src").glob("*.hpp"):
             shutil.copy2(header, prefix / "include")
         shutil.copy2(source / "cmake" / "deps.txt", prefix / "dependencies.txt")
+        shutil.copy2(source / "ThirdPartyNotices.txt", prefix)
         shutil.copy2(ORT_PATCH, prefix)
     shutil.copy2(source / ("LICENSE.txt" if name == "mnn" else "LICENSE"), prefix / "LICENSE")
     return [str(arg) for arg in configure]
@@ -98,6 +100,7 @@ def main():
         "-DOPENCV_CONFIG_INSTALL_PATH=lib/cmake/opencv4",
         # OpenCV otherwise exports unbuilt dependencies of modules outside BUILD_LIST.
         "-DWITH_PROTOBUF=OFF", "-DWITH_QUIRC=OFF", "-DWITH_ADE=OFF",
+        "-DWITH_EIGEN=OFF",
         "-DBUILD_TESTS=OFF", "-DBUILD_PERF_TESTS=OFF", "-DBUILD_EXAMPLES=OFF",
         "-DBUILD_opencv_apps=OFF", "-DBUILD_JAVA=OFF", "-DBUILD_opencv_python3=OFF",
         "-DWITH_IPP=OFF", "-DWITH_ITT=OFF", "-DWITH_FFMPEG=OFF", "-DWITH_MSMF=OFF",

@@ -84,6 +84,11 @@ jobs:
           Copy-Item 'dist/${{ matrix.model }}/RapidOcrOnnx_${{ matrix.model }}.lib' "$package/RapidOcrOnnx_${{ matrix.model }}.lib"
           Copy-Item 'include/OcrLiteCApi.h', 'LICENSE', 'NOTICE', 'docs/build.md', 'examples/ocr.py' $package
           Copy-Item 'LICENSES/*' "$package/LICENSES"
+          foreach ($dependency in 'mnn', 'opencv', 'onnxruntime') {
+            Copy-Item "build/source-deps/install/$dependency/LICENSE" "$package/LICENSES/$dependency-LICENSE.txt"
+          }
+          Copy-Item 'build/source-deps/install/opencv/etc/licenses' "$package/LICENSES/opencv" -Recurse
+          Copy-Item 'build/source-deps/install/onnxruntime/ThirdPartyNotices.txt' "$package/LICENSES/onnxruntime-ThirdPartyNotices.txt"
           Copy-Item 'build/source-deps/install/build-manifest.json' $package
           Copy-Item 'build/source-deps/install/onnxruntime/dependencies.txt' "$package/LICENSES/onnxruntime-dependencies.txt"
           Copy-Item 'build/source-deps/install/onnxruntime/onnxruntime-install.patch' $package
